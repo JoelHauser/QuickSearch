@@ -11,7 +11,10 @@ How it works and why: `docs/TECHNICAL.md`. Read it before changing a hook.
 
 **0.1.0 written, compiles, never run in game.** Built on the work machine against `C:\HUH` (SPT
 4.1.6, EFT 0.16.9.40743, patched Assembly-CSharp present). 13/13 unit tests pass. Zip packed
-(`dist\QuickSearch-0.1.0.zip`, DLL only). Not installed anywhere, no release, no tag.
+(`dist\QuickSearch-0.1.0.zip`, DLL only). **GitHub pre-release v0.1.0** (tag on c7ca672, zip
+attached), never run in game; promote to a full release only after an in-game run. Not installed
+anywhere by Claude. The loot card is world-anchored beside the container (UI/CardAnchor.cs): it does
+not follow the view, avoids walls, and closes at the game's own loot reach.
 
 Next: an in-game run on the home machine with the debug logging on, following
 `docs/TESTING.md` section 4 top to bottom. The riskiest unknowns, in order:
