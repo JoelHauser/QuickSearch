@@ -157,6 +157,12 @@ Detected and reported as untested. Under Fika, `ClientPlayer.Interact` and the s
 are networked versions. Quick Search calls the same game methods, but nothing about Fika has been
 verified.
 
+## The loot card and reach
+
+- **Placement** (`UI/CardAnchor.cs`): the card is anchored to a world point beside the container's bounds; for a looter group, the whole group. It is **not** kept on screen: turning away takes it out of view (it fades, and take/select are ignored until it is back) and turning back finds it at the same spot. Left and right are measured across the player-to-container line (`Cross(up, toContainer)`), so they depend on position, not look direction. Head turns never move it; walking around the container slides it gently. The tries are right, then left, then above, and with none clear, the front face nearest the eyes, pulled 8 cm toward them. That spot is always in sight, as the player opened the container from there. While transitions are on, a 2-unit float with a 3.2 s period runs on top. A side (right, left or above) is used only if
+  rays against `LayersMaskController.HighPolyWithTerrainMask` (the mask the looters use for walls) show nothing between the container and the card's near edge, along the card's width, or between the eyes and the card. Hits on the container's own model don't count. The chosen side is kept while it stays clear, and re-tested 5 times a second.   The card is a screen overlay: the world point is projected with `WorldToScreenPoint` and converted into the canvas, so no geometry ever cuts it. It slides to new positions, and its scale follows distance within 0.88–1.1.
+- **Reach**: the game's interaction ray starts `BEHIND_CAST` (0.3 m) behind the eyes and must hit a loot container within `LOOT_RAYCAST_DISTANCE + BEHIND_CAST` (1.3 m), so the container must be within `LOOT_RAYCAST_DISTANCE` (1.0 m) of the eyes. Quick Search closes once the nearest point of the container's interaction collider is farther than `LOOT_RAYCAST_DISTANCE` from the eyes. Both values are read from `EFTHardSettings` at runtime. Facing direction doesn't matter, because turning is covered by "close when looking away". For a group, the nearest container counts.
+
 ## State machine
 
 `Idle` → (BeginInteracting on Search) **ActivationPending** → (release) vanilla tap / (hold time)
@@ -188,8 +194,8 @@ callbacks on dead objects.
 
 When idle, each frame does two static checks, and each command does one switch. When open:
 
-- per frame, a few distance and validity checks, and the search chain over at most a handful of
-  sections;
+- per frame, a few distance and validity checks, one screen projection for the card, and the search chain over at most a handful of sections;
+- 5 times a second, at most 12 short raycasts for the card's side;
 - the list is rebuilt only on game events;
 - rows are pooled with no layout groups (hand-placed), and animation code runs only while
   something moves;
@@ -212,6 +218,7 @@ No scene searches, no per-frame reflection, no polling.
 | `QuickSearchSession.cs` | One open panel: searches, list, selection, takes, every exit |
 | `SelectionMath.cs` | Selection rules (pure, unit-tested) |
 | `KeyLabels.cs` | Control hints from the player's bindings |
-| `UI/QuickSearchPanel.cs`, `UI/PanelRow.cs` | The panel |
+| `UI/QuickSearchPanel.cs`, `UI/PanelRow.cs` | The loot card |
+| `UI/CardAnchor.cs` | Where the card hangs (wall checks) and the reach measurement |
 | `Compat/*` | Plugin detection, looter group adapter |
 | `Diagnostics.cs` | Gated logging |

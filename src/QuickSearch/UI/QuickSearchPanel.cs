@@ -24,15 +24,15 @@ namespace QuickSearch.UI
     {
         // ---- palette ------------------------------------------------------------------
         private static readonly Color Plate = new Color(0.071f, 0.075f, 0.068f, 1f);
-        private static readonly Color Frame = new Color(0.40f, 0.41f, 0.36f, 0.55f);
         private static readonly Color Rule = new Color(1f, 1f, 1f, 0.07f);
         private static readonly Color TitleColor = new Color(0.87f, 0.86f, 0.81f, 1f);
         private static readonly Color TextColor = new Color(0.80f, 0.79f, 0.74f, 1f);
         private static readonly Color DimText = new Color(0.55f, 0.56f, 0.51f, 1f);
         private static readonly Color HeadingText = new Color(0.66f, 0.66f, 0.60f, 1f);
-        private static readonly Color SelectFill = new Color(0.34f, 0.35f, 0.30f, 0.55f);
+        private static readonly Color SelectFill = new Color(0.34f, 0.35f, 0.30f, 0.45f);
         private static readonly Color SelectMark = new Color(0.86f, 0.84f, 0.75f, 0.95f);
-        private static readonly Color IconBack = new Color(1f, 1f, 1f, 0.045f);
+        /// <summary>No box behind icons: each icon floats on its own row, clear of the next.</summary>
+        private static readonly Color IconBack = new Color(1f, 1f, 1f, 0f);
         private static readonly Color Searching = new Color(0.80f, 0.75f, 0.56f, 1f);
         private static readonly Color Searched = new Color(0.62f, 0.67f, 0.53f, 1f);
         private static readonly Color Partly = new Color(0.76f, 0.68f, 0.50f, 1f);
@@ -42,7 +42,7 @@ namespace QuickSearch.UI
         private const float Width = 304f;
         private const float Pad = 10f;
         private const float HeaderHeight = 34f;
-        private const float ItemHeight = 28f;
+        private const float ItemHeight = 30f;
         private const float HeadingHeight = 22f;
         private const float PendingHeight = 20f;
         private const float EmptyHeight = 26f;
@@ -98,6 +98,16 @@ namespace QuickSearch.UI
         private readonly Stack<RowView> _pool = new Stack<RowView>();
         private readonly List<RowView> _order = new List<RowView>();
 
+        private const float FollowSpeed = 16f;
+        private const float FloatPeriod = 3.2f;
+        private const float FloatHeight = 2f;
+        private float _visibility;
+        private bool _wasInView;
+        private static Material _shadowMaterial;
+        private CardAnchor _anchor;
+        private bool _placed;
+        private Vector2 _position;
+        private float _scale = 1f;
         private float _alpha;
         private float _targetAlpha;
         private bool _searching;
@@ -155,7 +165,6 @@ namespace QuickSearch.UI
 
             _plate = Fill(transform, "Plate", Plate);
             Stretch(_plate.rectTransform, 0f, 0f, 0f, 0f);
-            FrameLines(transform);
 
             _title = Text(transform, "Title", 14f, TitleColor, TextAlignmentOptions.MidlineLeft);
             _title.characterSpacing = 2f;
@@ -223,25 +232,6 @@ namespace QuickSearch.UI
             _hints.rectTransform.anchoredPosition = new Vector2(0f, 0f);
         }
 
-        private void FrameLines(Transform parent)
-        {
-            Edge(parent, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f));
-            Edge(parent, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 1f));
-            Edge(parent, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(1f, 0f));
-            Edge(parent, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(1f, 0f));
-        }
-
-        private static void Edge(Transform parent, Vector2 min, Vector2 max, Vector2 thickness)
-        {
-            Image line = Fill(parent, "Frame", Frame);
-            RectTransform rect = line.rectTransform;
-            rect.anchorMin = min;
-            rect.anchorMax = max;
-            rect.pivot = new Vector2(min.x, min.y);
-            rect.sizeDelta = thickness;
-            rect.anchoredPosition = Vector2.zero;
-        }
-
         private static Image Fill(Transform parent, string name, Color color)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(Image));
@@ -267,6 +257,11 @@ namespace QuickSearch.UI
             text.enableWordWrapping = false;
             text.overflowMode = TextOverflowModes.Ellipsis;
             text.raycastTarget = false;
+            Material shadow = ShadowMaterial(_font);
+            if (shadow != null)
+            {
+                text.fontSharedMaterial = shadow;
+            }
             text.richText = false;
             return text;
         }
@@ -345,8 +340,12 @@ namespace QuickSearch.UI
 
         // ------------------------------------------------------------------ session API
 
-        public void Open(string title, string hints)
+        public void Open(string title, string hints, CardAnchor anchor)
         {
+            _anchor = anchor;
+            _placed = false;
+            _wasInView = false;
+            _visibility = 1f;
             foreach (RowView row in _active.Values)
             {
                 Release(row);
@@ -369,10 +368,7 @@ namespace QuickSearch.UI
             _selectionVisible = false;
             _selection.gameObject.SetActive(false);
 
-            Color plate = Plate;
-            plate.a = Settings.Opacity.Value;
-            _plate.color = plate;
-            _rect.localScale = Vector3.one * Settings.Scale.Value;
+            ApplyOpacity();
             _rect.SetAsLastSibling();
 
             gameObject.SetActive(true);
@@ -463,6 +459,11 @@ namespace QuickSearch.UI
             if (!transitions)
             {
                 Snap();
+            }
+            if (!_placed)
+            {
+                // First layout of this opening: straight to the right spot, no slide in from the last one.
+                PlaceOnScreen();
             }
             _moving = true;
         }
@@ -708,7 +709,7 @@ namespace QuickSearch.UI
 
             bool still = true;
             _alpha = Approach(_alpha, _targetAlpha, FadeSpeed, dt, ref still);
-            _group.alpha = _alpha;
+            _group.alpha = _alpha * _visibility;
             if (_targetAlpha <= 0f && _alpha <= 0.001f)
             {
                 Hide();
@@ -783,8 +784,12 @@ namespace QuickSearch.UI
         }
 
         /// <summary>
-        /// Beside the crosshair, at the configured offset, kept inside the screen whatever the
-        /// resolution, aspect ratio or UI scale.
+        /// At its point in the world beside the container (see <see cref="CardAnchor"/>), or,
+        /// with fixed placement, beside the centre of the screen. An anchored card is not kept on
+        /// screen: it belongs to the container, so turning away takes it out of view (it fades
+        /// out) and turning back finds it where it was. A gentle float keeps it from looking
+        /// pasted on. The card is a screen overlay, so geometry never cuts it; the anchor keeps
+        /// its spot out of walls.
         /// </summary>
         private void PlaceOnScreen()
         {
@@ -792,22 +797,143 @@ namespace QuickSearch.UI
             {
                 return;
             }
+            ApplyOpacity();
+
+            Vector2 size = _rect.sizeDelta;
+            float distanceScale = 1f;
+            Vector2 target = new Vector2(Settings.OffsetX.Value, Settings.OffsetY.Value);
+            CardAnchor.Side side = CardAnchor.Side.None;
+            bool anchored = Settings.Placement.Value == CardPlacement.BesideContainer && _anchor != null;
+            bool inView = true;
+
+            if (anchored)
+            {
+                Camera world = Camera.main;
+                inView = false;
+                if (_anchor.TryGetAnchor(world, out Vector3 point, out side))
+                {
+                    Vector3 screen = world.WorldToScreenPoint(point);
+                    Canvas canvas = _rect.GetComponentInParent<Canvas>();
+                    Camera uiCamera = canvas != null && canvas.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay
+                        ? canvas.rootCanvas.worldCamera
+                        : null;
+                    if (screen.z > 0.05f && RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, screen, uiCamera, out Vector2 local))
+                    {
+                        target = local - parent.rect.center;
+                        // A touch larger up close, a touch smaller at arm's length, like a thing in the room.
+                        distanceScale = Mathf.Clamp(0.9f / Mathf.Max(screen.z, 0.1f), 0.88f, 1.1f);
+                        inView = true;
+                    }
+                }
+            }
+
+            float scale = Settings.Scale.Value * distanceScale;
+            float width = size.x * scale;
+            float height = size.y * scale;
+
+            // The pivot stays at the card's left middle; the side moves the point instead, so a
+            // change of side slides the card rather than snapping it.
+            if (side == CardAnchor.Side.Left)
+            {
+                target.x -= width;
+            }
+            else if (side == CardAnchor.Side.Above)
+            {
+                target.x -= width * 0.5f;
+                target.y += height * 0.5f;
+            }
+            else if (side == CardAnchor.Side.Front)
+            {
+                target.x -= width * 0.5f;
+            }
+
             Vector2 half = parent.rect.size * 0.5f;
-            float scale = _rect.localScale.x;
-            float width = _rect.sizeDelta.x * scale;
-            float height = _rect.sizeDelta.y * scale;
-            float x = Mathf.Clamp(Settings.OffsetX.Value, -half.x + 8f, half.x - width - 8f);
-            float y = Mathf.Clamp(Settings.OffsetY.Value, -half.y + height * 0.5f + 8f, half.y - height * 0.5f - 8f);
-            Vector2 position = new Vector2(x, y);
-            if (_rect.anchoredPosition != position)
+            if (anchored)
             {
-                _rect.anchoredPosition = position;
+                if (inView)
+                {
+                    // Seen at all only while some of it is on screen.
+                    inView = target.x < half.x && target.x + width > -half.x
+                             && target.y - height * 0.5f < half.y && target.y + height * 0.5f > -half.y;
+                }
+                if (Settings.Transitions.Value)
+                {
+                    target.y += Mathf.Sin(Time.unscaledTime * (2f * Mathf.PI / FloatPeriod)) * FloatHeight;
+                }
             }
-            float configured = Settings.Scale.Value;
-            if (!Mathf.Approximately(scale, configured))
+            else
             {
-                _rect.localScale = Vector3.one * configured;
+                target.x = Mathf.Clamp(target.x, -half.x + 8f, Mathf.Max(-half.x + 8f, half.x - width - 8f));
+                target.y = Mathf.Clamp(target.y, -half.y + height * 0.5f + 8f, Mathf.Max(-half.y + height * 0.5f + 8f, half.y - height * 0.5f - 8f));
             }
+
+            bool jump = !_placed || !Settings.Transitions.Value || (!_wasInView && inView);
+            if (jump)
+            {
+                // First placement, or coming back into view: straight to its spot, then fade in.
+                _position = target;
+                _scale = scale;
+                _placed = true;
+            }
+            else if (inView)
+            {
+                float t = 1f - Mathf.Exp(-FollowSpeed * Time.unscaledDeltaTime);
+                _position = Vector2.Lerp(_position, target, t);
+                _scale = Mathf.Lerp(_scale, scale, t);
+            }
+            _wasInView = inView;
+            _rect.anchoredPosition = _position;
+            _rect.localScale = Vector3.one * _scale;
+
+            float visibility = inView ? 1f : 0f;
+            _visibility = Settings.Transitions.Value
+                ? Mathf.MoveTowards(_visibility, visibility, Time.unscaledDeltaTime * 8f)
+                : visibility;
+            _group.alpha = _alpha * _visibility;
+        }
+
+        /// <summary>The card is on screen enough to read: input acts on it only then.</summary>
+        public bool IsVisible => gameObject.activeSelf && _visibility > 0.5f && _targetAlpha > 0f;
+
+        private void ApplyOpacity()
+        {
+            Color plate = Plate;
+            plate.a = Settings.Opacity.Value;
+            if (_plate.color != plate)
+            {
+                _plate.color = plate;
+                _plate.enabled = plate.a > 0.001f;
+            }
+        }
+
+        /// <summary>
+        /// One copy of the game font's material with TextMeshPro's underlay turned on: a soft dark
+        /// shadow under every glyph, so text stays readable over bright walls with a clear card.
+        /// Made once and shared by every text in the card.
+        /// </summary>
+        private static Material ShadowMaterial(TMP_FontAsset font)
+        {
+            if (_shadowMaterial != null || font == null || font.material == null)
+            {
+                return _shadowMaterial;
+            }
+            try
+            {
+                ShaderUtilities.GetShaderPropertyIDs();
+                var material = new Material(font.material) { name = "QuickSearch text shadow" };
+                material.EnableKeyword(ShaderUtilities.Keyword_Underlay);
+                material.SetColor(ShaderUtilities.ID_UnderlayColor, new Color(0f, 0f, 0f, 0.85f));
+                material.SetFloat(ShaderUtilities.ID_UnderlayOffsetX, 0.35f);
+                material.SetFloat(ShaderUtilities.ID_UnderlayOffsetY, -0.35f);
+                material.SetFloat(ShaderUtilities.ID_UnderlayDilate, 0.15f);
+                material.SetFloat(ShaderUtilities.ID_UnderlaySoftness, 0.45f);
+                _shadowMaterial = material;
+            }
+            catch (Exception e)
+            {
+                Diagnostics.Debug("No text shadow: " + e.Message);
+            }
+            return _shadowMaterial;
         }
 
         private void Hide()

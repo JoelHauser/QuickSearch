@@ -1,0 +1,254 @@
+using System.Collections.Generic;
+using EFT.Interactive;
+using UnityEngine;
+
+namespace QuickSearch.UI
+{
+    /// <summary>
+    /// Where the loot card hangs: a point in the world beside the container. The card belongs
+    /// to the container, not to the player's view: turning away takes it out of sight, turning
+    /// back finds it where it was.
+    ///
+    /// "Right" and "left" are measured across the line from the player to the container, so
+    /// they depend on where the player stands, never on where they look: turning the head does
+    /// not move the card, walking around the container slides it gently around with them.
+    ///
+    /// Three spots are tried: right, left, above. A spot is used only if nothing solid (level
+    /// geometry: the game's HighPolyWithTerrainMask, the mask its own looting code uses for
+    /// walls) lies between the container and the spot, along the card's width, or between the
+    /// player's eyes and the spot, so the card never seems to sit inside or behind a wall. The
+    /// container's own model does not count as a wall. With no side clear, the card hangs on
+    /// the container's front, facing the player: that spot is always in plain sight, since the
+    /// player has just opened the container from there.
+    ///
+    /// The chosen side is kept while it stays clear, so the card does not hop; spots are
+    /// re-tested five times a second, not every frame.
+    /// </summary>
+    internal sealed class CardAnchor
+    {
+        public enum Side
+        {
+            None,
+            Right,
+            Left,
+            Above,
+            Front
+        }
+
+        /// <summary>Gap between the container's bounds and the card's near edge.</summary>
+        private const float Gap = 0.10f;
+
+        /// <summary>About how far the card reaches out from its near edge at arm's length.</summary>
+        private const float CardReach = 0.40f;
+
+        private const float RecheckInterval = 0.2f;
+
+        private static readonly RaycastHit[] Hits = new RaycastHit[16];
+
+        private readonly List<Collider> _colliders = new List<Collider>();
+        private readonly List<Transform> _ignore = new List<Transform>();
+        private readonly List<Transform> _containers = new List<Transform>();
+        private Side _side = Side.None;
+        private float _nextCheck;
+
+        public CardAnchor(IEnumerable<LootableContainer> containers)
+        {
+            foreach (LootableContainer container in containers)
+            {
+                if (container == null)
+                {
+                    continue;
+                }
+                _containers.Add(container.transform);
+                Collider collider = container.GetComponent<Collider>();
+                if (collider != null)
+                {
+                    _colliders.Add(collider);
+                }
+                // The container's model (a cabinet's frame, a jacket's mesh) sits around its
+                // interaction collider; rays may touch it on the way out.
+                Transform model = container.transform.parent != null ? container.transform.parent : container.transform;
+                if (!_ignore.Contains(model))
+                {
+                    _ignore.Add(model);
+                }
+            }
+        }
+
+        public Side CurrentSide => _side;
+
+        /// <summary>The world point the card's near edge is pinned to, and on which side. False: use the fixed place.</summary>
+        public bool TryGetAnchor(Camera camera, out Vector3 point, out Side side)
+        {
+            point = Vector3.zero;
+            side = Side.None;
+            if (camera == null || _colliders.Count == 0)
+            {
+                return false;
+            }
+
+            Bounds bounds = Bounds();
+            Vector3 eye = camera.transform.position;
+            Vector3 right = Across(eye, bounds.center, camera);
+
+            if (Time.unscaledTime >= _nextCheck)
+            {
+                _nextCheck = Time.unscaledTime + RecheckInterval;
+                if (_side == Side.None || _side == Side.Front || !IsClear(_side, bounds, eye, right))
+                {
+                    _side = Side.Front;
+                    foreach (Side candidate in Order)
+                    {
+                        if (IsClear(candidate, bounds, eye, right))
+                        {
+                            _side = candidate;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (_side == Side.Front)
+            {
+                // On the face of the container nearest the player, pulled a hand's width towards
+                // them: in plain sight, never in a wall.
+                Vector3 face = bounds.ClosestPoint(eye);
+                Vector3 toward = eye - face;
+                point = face + (toward.sqrMagnitude > 0.0001f ? toward.normalized * 0.08f : Vector3.zero);
+            }
+            else
+            {
+                point = NearEdge(_side, bounds, right);
+            }
+            side = _side;
+            return true;
+        }
+
+        /// <summary>Distance from <paramref name="from"/> to the nearest point of any of the containers.</summary>
+        public float DistanceFrom(Vector3 from)
+        {
+            float best = float.MaxValue;
+            foreach (Collider collider in _colliders)
+            {
+                if (collider == null)
+                {
+                    continue;
+                }
+                Vector3 nearest = CanUseClosestPoint(collider) ? collider.ClosestPoint(from) : collider.bounds.ClosestPoint(from);
+                best = Mathf.Min(best, Vector3.Distance(from, nearest));
+            }
+            if (best == float.MaxValue)
+            {
+                // No interaction collider to measure against: the containers' own positions.
+                foreach (Transform container in _containers)
+                {
+                    if (container != null)
+                    {
+                        best = Mathf.Min(best, Vector3.Distance(from, container.position));
+                    }
+                }
+            }
+            return best;
+        }
+
+        private static readonly Side[] Order = { Side.Right, Side.Left, Side.Above };
+
+        private Bounds Bounds()
+        {
+            Bounds bounds = _colliders[0].bounds;
+            for (int i = 1; i < _colliders.Count; i++)
+            {
+                if (_colliders[i] != null)
+                {
+                    bounds.Encapsulate(_colliders[i].bounds);
+                }
+            }
+            return bounds;
+        }
+
+        /// <summary>Horizontal direction across the player's line to the container, to the player's right.</summary>
+        private static Vector3 Across(Vector3 eye, Vector3 centre, Camera camera)
+        {
+            Vector3 toContainer = centre - eye;
+            toContainer.y = 0f;
+            if (toContainer.sqrMagnitude < 0.0001f)
+            {
+                return Flatten(camera.transform.right);
+            }
+            return Vector3.Cross(Vector3.up, toContainer.normalized).normalized;
+        }
+
+        private static Vector3 Outward(Side side, Vector3 right)
+        {
+            switch (side)
+            {
+                case Side.Right: return Flatten(right);
+                case Side.Left: return -Flatten(right);
+                default: return Vector3.up;
+            }
+        }
+
+        private static Vector3 Flatten(Vector3 v)
+        {
+            v.y = 0f;
+            return v.sqrMagnitude > 0.0001f ? v.normalized : Vector3.right;
+        }
+
+        private static Vector3 NearEdge(Side side, Bounds bounds, Vector3 right)
+        {
+            Vector3 outward = Outward(side, right);
+            Vector3 e = bounds.extents;
+            float reach = Mathf.Abs(e.x * outward.x) + Mathf.Abs(e.y * outward.y) + Mathf.Abs(e.z * outward.z);
+            return bounds.center + outward * (reach + Gap);
+        }
+
+        private bool IsClear(Side side, Bounds bounds, Vector3 eye, Vector3 right)
+        {
+            Vector3 near = NearEdge(side, bounds, right);
+            Vector3 far = near + Outward(side, right) * CardReach;
+            return Unblocked(bounds.center, near) && Unblocked(near, far) && Unblocked(eye, near) && Unblocked(eye, far);
+        }
+
+        private bool Unblocked(Vector3 from, Vector3 to)
+        {
+            Vector3 direction = to - from;
+            float distance = direction.magnitude;
+            if (distance < 0.001f)
+            {
+                return true;
+            }
+            int count = Physics.RaycastNonAlloc(from, direction / distance, Hits, distance,
+                LayersMaskController.HighPolyWithTerrainMask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                if (!IsOwn(Hits[i].transform))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private bool IsOwn(Transform hit)
+        {
+            if (hit == null)
+            {
+                return true;
+            }
+            foreach (Transform model in _ignore)
+            {
+                if (model != null && hit.IsChildOf(model))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool CanUseClosestPoint(Collider collider)
+        {
+            return collider is BoxCollider || collider is SphereCollider || collider is CapsuleCollider
+                   || (collider is MeshCollider mesh && mesh.convex);
+        }
+    }
+}

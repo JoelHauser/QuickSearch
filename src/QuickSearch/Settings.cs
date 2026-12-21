@@ -2,6 +2,12 @@ using BepInEx.Configuration;
 
 namespace QuickSearch
 {
+    internal enum CardPlacement
+    {
+        BesideContainer,
+        FixedOnScreen
+    }
+
     /// <summary>The F12 menu. Defaults give the intended experience straight after installing.</summary>
     internal static class Settings
     {
@@ -17,6 +23,7 @@ namespace QuickSearch
         public static ConfigEntry<bool> ResumeInterrupted;
 
         // Interface
+        public static ConfigEntry<CardPlacement> Placement;
         public static ConfigEntry<int> OffsetX;
         public static ConfigEntry<int> OffsetY;
         public static ConfigEntry<float> Scale;
@@ -33,7 +40,6 @@ namespace QuickSearch
         public static ConfigEntry<bool> CloseOnLookAway;
         public static ConfigEntry<bool> WrapSelection;
         public static ConfigEntry<bool> InvertScroll;
-        public static ConfigEntry<float> RangeMargin;
         public static ConfigEntry<bool> SelectionSound;
 
         // Compatibility
@@ -66,19 +72,25 @@ namespace QuickSearch
                 "A container whose search was stopped before every item was found carries on searching "
                 + "when you Quick Search it again, at normal speed. Items already found stay found.", order--));
 
-            OffsetX = config.Bind(Interface, "Panel position: horizontal", 150, Describe(
-                "Distance of the panel's left edge from the centre of the screen, in UI units. "
-                + "Negative values put it left of the crosshair.", order--, new AcceptableValueRange<int>(-900, 900)));
+            Placement = config.Bind(Interface, "Card placement", CardPlacement.BesideContainer, Describe(
+                "Beside container: the loot card hangs next to the container like an object in the room, on "
+                + "a side with no wall in the way. Turn away and it stays behind; turn back and it is still "
+                + "there. Fixed on screen: always at the same spot beside the centre of the screen.", order--));
 
-            OffsetY = config.Bind(Interface, "Panel position: vertical", 0, Describe(
-                "Height of the panel's centre above the centre of the screen, in UI units.",
+            OffsetX = config.Bind(Interface, "Fixed position: horizontal", 150, Describe(
+                "With fixed placement: distance of the card's left edge from the centre "
+                + "of the screen, in UI units. Negative values put it left of the centre.", order--, new AcceptableValueRange<int>(-900, 900)));
+
+            OffsetY = config.Bind(Interface, "Fixed position: vertical", 0, Describe(
+                "With fixed placement: height of the card's centre above the centre of the screen.",
                 order--, new AcceptableValueRange<int>(-500, 500)));
 
             Scale = config.Bind(Interface, "Panel scale", 1f, Describe(
                 "Size of the panel, on top of the game's own UI scale.", order--, new AcceptableValueRange<float>(0.75f, 1.5f)));
 
-            Opacity = config.Bind(Interface, "Panel opacity", 0.92f, Describe(
-                "How solid the panel's background is.", order--, new AcceptableValueRange<float>(0.5f, 1f)));
+            Opacity = config.Bind(Interface, "Background opacity", 0.3f, Describe(
+                "How dark the tint behind the card is. 0 is fully clear: only the text and icons show, "
+                + "with a soft shadow to keep them readable.", order--, new AcceptableValueRange<float>(0f, 1f)));
 
             MaxRows = config.Bind(Interface, "Visible rows", 8, Describe(
                 "How many rows the panel shows before it scrolls.", order--, new AcceptableValueRange<int>(4, 16)));
@@ -88,25 +100,21 @@ namespace QuickSearch
             ShowSizes = config.Bind(Interface, "Show item sizes", false, Describe("Show how many cells each item takes, such as 2x1.", order--));
             ShowHints = config.Bind(Interface, "Show control hints", true, Describe("Show the keys at the bottom of the panel.", order--));
             Transitions = config.Bind(Interface, "Smooth transitions", true, Describe(
-                "Fade the panel in and out and slide the selection. Off: everything changes at once. "
+                "Fade the card in and out, let it float gently, and slide the selection. Off: everything changes at once. "
                 + "Input is never delayed either way.", order--));
 
             CloseWhenEmpty = config.Bind(Interaction, "Close empty containers", false, Describe(
                 "Close Quick Search by itself a moment after a container is fully searched and holds nothing.", order--));
 
             CloseOnLookAway = config.Bind(Interaction, "Close when looking away", false, Describe(
-                "Close Quick Search when you turn well away from the container. Walking out of reach "
-                + "always closes it.", order--));
+                "Close Quick Search when you turn well away from the container. Stepping out of reach "
+                + "always closes it: the same reach the game allows for opening a container.", order--));
 
             WrapSelection = config.Bind(Interaction, "Wrap selection", false, Describe(
                 "Scrolling past the last item goes back to the first.", order--));
 
             InvertScroll = config.Bind(Interaction, "Invert scroll direction", false, Describe(
                 "Scroll up to move down the list.", order--));
-
-            RangeMargin = config.Bind(Interaction, "Reach allowance (m)", 0.75f, Describe(
-                "How much farther than where you stood when opening it you can step away before Quick "
-                + "Search closes.", order--, new AcceptableValueRange<float>(0.25f, 1.5f)));
 
             SelectionSound = config.Bind(Interaction, "Selection sound", false, Describe(
                 "Play the game's quiet menu tick when the selection moves.", order--));

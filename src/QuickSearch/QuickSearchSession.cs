@@ -64,7 +64,7 @@ namespace QuickSearch
         private readonly SearchableItem _openedItem;
         private readonly Action _closeCallback;
         private readonly bool _isFakeContainer;
-        private readonly float _initialDistance;
+        private readonly CardAnchor _anchor;
 
         private readonly ContainerGroup _group;
         private readonly List<ContainerSection> _display;
@@ -108,7 +108,6 @@ namespace QuickSearch
             _openedItem = openedItem;
             _closeCallback = closeCallback;
             _isFakeContainer = isFakeContainer;
-            _initialDistance = Vector3.Distance(player.Transform.position, opened.transform.position);
 
             _group = CompatibilityManager.GroupFor(openedItem);
             if (_group != null)
@@ -124,11 +123,21 @@ namespace QuickSearch
                 _searchOrder = _display;
                 _title = ContainerName(opened, openedItem);
             }
+
+            var containers = new List<LootableContainer>();
+            foreach (ContainerSection section in _display)
+            {
+                containers.Add(section.Container);
+            }
+            _anchor = new CardAnchor(containers);
         }
 
         public bool IsInteractive => _state == State.Searching || _state == State.Complete;
 
         public bool IsFinished => _state == State.Finished;
+
+        /// <summary>The card is on screen. Away from it, take and select do nothing (Escape and Tab still work).</summary>
+        private bool CardInView => _panel == null || _panel.IsVisible;
 
         // ------------------------------------------------------------------ lifecycle
 
@@ -187,7 +196,7 @@ namespace QuickSearch
             }
 
             SetState(State.Searching, "opened " + DescribeTarget());
-            _panel.Open(_title, KeyLabels.Hints());
+            _panel.Open(_title, KeyLabels.Hints(), _anchor);
             Refresh();
         }
 
@@ -229,10 +238,9 @@ namespace QuickSearch
                 Close("jumped");
                 return;
             }
-            float distance = Vector3.Distance(_player.Transform.position, _opened.transform.position);
-            if (distance > Mathf.Max(_initialDistance, 0.5f) + Settings.RangeMargin.Value)
+            if (OutOfReach(out float distance, out float reach))
             {
-                Close("out of reach (" + distance.ToString("F2") + " m)");
+                Close("out of reach (" + distance.ToString("F2") + " m, reach " + reach.ToString("F2") + " m)");
                 return;
             }
             if (Settings.CloseOnLookAway.Value && LookingAway())
@@ -667,7 +675,7 @@ namespace QuickSearch
 
         public void MoveSelection(int direction)
         {
-            if (!IsInteractive || _selectedIndex < 0)
+            if (!IsInteractive || _selectedIndex < 0 || !CardInView)
             {
                 return;
             }
@@ -714,6 +722,11 @@ namespace QuickSearch
             if (_transferring != null)
             {
                 // A take is in flight: a second press must not send the item twice.
+                return;
+            }
+            if (!CardInView)
+            {
+                // Turned away from the container: nothing is taken that the player cannot see.
                 return;
             }
             Item item = _selected;
@@ -816,6 +829,24 @@ namespace QuickSearch
                 }
             }
             return _display[0];
+        }
+
+        /// <summary>
+        /// The game's own reach for opening a container: its interaction ray starts BEHIND_CAST
+        /// behind the eyes and must hit the container within LOOT_RAYCAST_DISTANCE + BEHIND_CAST,
+        /// that is, the container must be within LOOT_RAYCAST_DISTANCE of the eyes. The same
+        /// limit is applied here to the nearest point of the container (of any container in a
+        /// group), whichever way the player is facing. Both values are read from the game.
+        /// </summary>
+        private bool OutOfReach(out float distance, out float reach)
+        {
+            EFTHardSettings settings = EFTHardSettings.Instance;
+            reach = settings != null ? settings.LOOT_RAYCAST_DISTANCE : 1f;
+            float behind = settings != null ? settings.BEHIND_CAST : 0.3f;
+            Ray ray = _player.InteractionRay;
+            Vector3 eyes = ray.origin + ray.direction * behind;
+            distance = _anchor.DistanceFrom(eyes);
+            return distance > reach;
         }
 
         private bool LookingAway()

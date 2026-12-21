@@ -2,11 +2,19 @@
 
 **Loot the world, not the inventory screen.**
 
-Hold the interact key on a loot container and search it right where you stand. Items appear in a small panel beside your crosshair as your search finds them. Scroll to the one you want and press interact to take it. Press Tab whenever you want the full inventory, and you land in the same container with your search still running.
+Hold the interact key on a loot container and search it right where you stand. Items appear on a see-through loot card that hangs beside the container, as your search finds them. Scroll to the one you want and press interact to take it. Press Tab whenever you want the full inventory, and you land in the same container with your search still running.
 
 Quick Search changes how you loot. It doesn't change what you find or how fast you find it.
 
 > **Status: 0.1.0, untested in game.** It compiles against SPT 4.1.6 (EFT 0.16.9.40743), and its logic is unit-tested, but nobody has run it in a raid yet. See [docs/TESTING.md](docs/TESTING.md).
+
+## The loot card
+
+The card belongs to the container, not to your view. It hangs beside the container like an object in the room, floating gently, and shifts a little as you move around. Turn away and it stays behind, out of sight. Turn back and it's still there. While it's out of view, interact and the wheel do nothing, so you never take something you can't see. Escape and Tab still work.
+
+It hangs on the container's right if there's room, else its left, else above it. "Right" is measured from where you stand, not where you look. Before taking a side, it checks that no wall stands between the container and the card, or between you and the card, so it never looks like it's in or behind a wall. If no side is clear, it hangs on the front of the container, facing you.
+
+The card has no frame and only a faint tint, and the F12 slider takes that all the way to clear. Text has a soft shadow so it stays readable on any background. Each found item is one line with its icon, and icons never overlap.
 
 ## Controls
 
@@ -18,7 +26,7 @@ Quick Search changes how you loot. It doesn't change what you find or how fast y
 | **Interact**, while Quick Search is open | Takes the selected item into your inventory. |
 | **Inventory key** (Tab) | Switches to the full loot screen for the same container. Items already found and the running search carry over. |
 | **Escape** | Closes Quick Search. |
-| Walk out of reach, jump, switch weapons, die, open another screen | Closes Quick Search cleanly. |
+| Step out of reach, jump, switch weapons, die, open another screen | Closes Quick Search cleanly. Reach is the game's own: the same distance you need to open a container (1 m from your eyes to the container). |
 
 Quick Search uses your own key bindings, so a rebound interact or inventory key works. Letting go of the key after opening never takes anything. Taking an item always needs a fresh press.
 
@@ -38,8 +46,8 @@ Unzip over your SPT folder. That puts `QuickSearch.dll` in `BepInEx/plugins`. Th
 ## Settings (F12)
 
 - **General:** turn Quick Search on or off, set the hold time, and choose whether to continue interrupted searches.
-- **Interface:** panel position, scale, opacity, number of visible rows, icons, stack sizes, item sizes, control hints, and smooth transitions.
-- **Interaction:** close empty containers automatically, close when looking away, wrap the selection, invert the scroll direction, reach allowance, and an optional selection tick.
+- **Interface:** card placement (beside the container, or fixed beside the centre of the screen), background opacity (down to fully clear), scale, number of visible rows, icons, stack sizes, item sizes, control hints, and smooth transitions.
+- **Interaction:** close empty containers automatically, close when looking away, wrap the selection, invert the scroll direction, and an optional selection tick.
 - **Compatibility:** what Quick Search detected at startup, plus switches for the Cabinet Looter and Jacket Looter groups.
 - **Debugging** (advanced): diagnostic logging.
 

@@ -54,7 +54,14 @@ item transfers** on (F12 → Debugging), and keep `BepInEx/LogOutput.log` from e
 - [ ] Already searched container: items at once, no new search
 - [ ] Half-searched container (Escape mid-search, reopen): search continues (setting on) / stays partial (off)
 - [ ] Escape: panel fades, container closes, hands back, weapon usable
-- [ ] Walk away: closes. Jump: closes. Switch weapon: closes
+- [ ] Step back: closes right at the distance where the container could no longer be opened (log line shows distance and reach). Jump: closes. Switch weapon: closes
+- [ ] Card hangs beside the container, not over it; turning the head doesn't move it against the container
+- [ ] Turn around: the card goes out of view; F and the wheel do nothing meanwhile; turn back: the card is in the same spot
+- [ ] Walk around the container (within reach): the card slides around with you, never jumps
+- [ ] Container against a wall on its right: card goes left (or above); never appears in or behind a wall
+- [ ] Container in a tight corner with no clear side: card hangs on the container's front, facing you
+- [ ] Background opacity 0: card fully clear, text still readable over a bright wall
+- [ ] Long weapon or tall item icons never overlap the next row
 - [ ] Tab during the 2-second opening: loot screen, same search continuing, **one** search, timer not restarted
 - [ ] Tab after searching: loot screen, all found items, container not re-opened
 - [ ] Close the loot screen after Tab: container closes normally, hands back
