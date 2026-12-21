@@ -1,0 +1,69 @@
+# Quick Search
+
+**Loot the world, not the inventory screen.**
+
+Hold the interact key on a loot container and search it right where you stand. Items appear in a small panel beside your crosshair as your search finds them. Scroll to the one you want and press interact to take it. Press Tab whenever you want the full inventory, and you land in the same container with your search still running.
+
+Quick Search changes how you loot. It doesn't change what you find or how fast you find it.
+
+> **Status: 0.1.0, untested in game.** It compiles against SPT 4.1.6 (EFT 0.16.9.40743), and its logic is unit-tested, but nobody has run it in a raid yet. See [docs/TESTING.md](docs/TESTING.md).
+
+## Controls
+
+| Input | What it does |
+|---|---|
+| **Tap** interact on a container | Opens the normal loot screen, as before. |
+| **Hold** interact on a container (350 ms) | Opens Quick Search. |
+| **Mouse wheel** | Selects the previous or next item that has been found. |
+| **Interact**, while Quick Search is open | Takes the selected item into your inventory. |
+| **Inventory key** (Tab) | Switches to the full loot screen for the same container. Items already found and the running search carry over. |
+| **Escape** | Closes Quick Search. |
+| Walk out of reach, jump, switch weapons, die, open another screen | Closes Quick Search cleanly. |
+
+Quick Search uses your own key bindings, so a rebound interact or inventory key works. Letting go of the key after opening never takes anything. Taking an item always needs a fresh press.
+
+Doors, switches, exits, quest objects, loose loot and bodies aren't affected. Holding interact on them does what it always did.
+
+## What it keeps exactly as the game does it
+
+- **Searching.** The container is opened by the game's own Search action: the same animation, the same distance check, the same sounds. It is searched by the game's own search, with normal durations, Search and Attention skills and their XP, normal discovery order, and the 2-second opening delay.
+- **What you see.** Only items your search has found are shown: no names, icons, counts or sizes of anything still hidden. While a search runs, the panel shows that it is searching but not how much is left, because the game doesn't tell you either.
+- **Taking.** Items move through the same game call as Ctrl+click in the loot screen, into your equipment. Space, grids, filters, stack limits, found-in-raid status, durability, attachments and the contents of containers are all handled by the game. If the item doesn't fit, you get the game's own warning in the bottom-right corner, and nothing in your inventory is moved or thrown away to make room.
+- **Restrictions.** While Quick Search is open your hands are in the same looting pose as with the loot screen, so you can't shoot or aim.
+
+## Install
+
+Unzip over your SPT folder. That puts `QuickSearch.dll` in `BepInEx/plugins`. The mod is client-only and changes nothing on the server.
+
+## Settings (F12)
+
+- **General:** turn Quick Search on or off, set the hold time, and choose whether to continue interrupted searches.
+- **Interface:** panel position, scale, opacity, number of visible rows, icons, stack sizes, item sizes, control hints, and smooth transitions.
+- **Interaction:** close empty containers automatically, close when looking away, wrap the selection, invert the scroll direction, reach allowance, and an optional selection tick.
+- **Compatibility:** what Quick Search detected at startup, plus switches for the Cabinet Looter and Jacket Looter groups.
+- **Debugging** (advanced): diagnostic logging.
+
+## Works with
+
+- **[Cabinet Looter](https://github.com/JoelHauser/CabinetSearch):** holding interact on a drawer shows the whole cabinet, drawer by drawer, the way Cabinet Looter groups it, and searches the drawers one after another under that mod's own settings. Tab opens Cabinet Looter's grouped loot screen.
+- **[Jacket Looter](https://github.com/JoelHauser/JacketLooter):** the same for jackets hanging together, left to right.
+- **[UI Fixes](https://github.com/tyfon7/UIFixes):** Quick Search takes items through the game call that UI Fixes already adjusts, so its stacking and quick-move rules apply.
+
+These three are optional. Quick Search runs normally without them. See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) for the details and for what hasn't been tested yet.
+
+## Known limitations
+
+- Untested in game (0.1.0).
+- Only static loot containers for now: no bodies and no car trunks.
+- Fika is detected but not supported or tested.
+- The **Wheel** hint always says "Wheel", even if the game's Next/Previous commands are bound to something else.
+
+## For developers
+
+- [docs/TECHNICAL.md](docs/TECHNICAL.md): how it works, every game integration point, and why.
+- [docs/INTEROP-API.md](docs/INTEROP-API.md): a proposed public API for Cabinet Looter and Jacket Looter.
+- Build: `scripts\pack.ps1 -SPTPath <SPT root>`, run from PowerShell. It runs the tests, builds against the SPT-patched game assembly and packs `dist\QuickSearch-<version>.zip`.
+
+## License
+
+MIT. See [LICENSE](LICENSE). Quick Search contains no game code or assets: it uses the game's font, icons and text at runtime only.

@@ -1,0 +1,149 @@
+using BepInEx.Configuration;
+
+namespace QuickSearch
+{
+    /// <summary>The F12 menu. Defaults give the intended experience straight after installing.</summary>
+    internal static class Settings
+    {
+        private const string General = "1. General";
+        private const string Interface = "2. Interface";
+        private const string Interaction = "3. Interaction";
+        private const string Compatibility = "4. Compatibility";
+        private const string Debugging = "5. Debugging";
+
+        // General
+        public static ConfigEntry<bool> Enabled;
+        public static ConfigEntry<int> HoldMilliseconds;
+        public static ConfigEntry<bool> ResumeInterrupted;
+
+        // Interface
+        public static ConfigEntry<int> OffsetX;
+        public static ConfigEntry<int> OffsetY;
+        public static ConfigEntry<float> Scale;
+        public static ConfigEntry<float> Opacity;
+        public static ConfigEntry<int> MaxRows;
+        public static ConfigEntry<bool> ShowIcons;
+        public static ConfigEntry<bool> ShowQuantities;
+        public static ConfigEntry<bool> ShowSizes;
+        public static ConfigEntry<bool> ShowHints;
+        public static ConfigEntry<bool> Transitions;
+
+        // Interaction
+        public static ConfigEntry<bool> CloseWhenEmpty;
+        public static ConfigEntry<bool> CloseOnLookAway;
+        public static ConfigEntry<bool> WrapSelection;
+        public static ConfigEntry<bool> InvertScroll;
+        public static ConfigEntry<float> RangeMargin;
+        public static ConfigEntry<bool> SelectionSound;
+
+        // Compatibility
+        public static ConfigEntry<bool> UseCabinetLooter;
+        public static ConfigEntry<bool> UseJacketLooter;
+        public static ConfigEntry<string> CabinetLooterStatus;
+        public static ConfigEntry<string> JacketLooterStatus;
+        public static ConfigEntry<string> UIFixesStatus;
+        public static ConfigEntry<string> OtherStatus;
+
+        // Debugging
+        public static ConfigEntry<bool> DebugLogging;
+        public static ConfigEntry<bool> LogStates;
+        public static ConfigEntry<bool> LogTransfers;
+        public static ConfigEntry<bool> LogCompatibility;
+
+        public static void Bind(ConfigFile config)
+        {
+            int order = 1000;
+
+            Enabled = config.Bind(General, "Enable Quick Search", true, Describe(
+                "Hold the interact key on a loot container to search it without opening the inventory. "
+                + "A short press still opens the normal loot screen.", order--));
+
+            HoldMilliseconds = config.Bind(General, "Hold time (ms)", 350, Describe(
+                "How long the interact key must be held to start Quick Search. A shorter press opens "
+                + "the container normally.", order--, new AcceptableValueRange<int>(150, 1000)));
+
+            ResumeInterrupted = config.Bind(General, "Continue interrupted searches", true, Describe(
+                "A container whose search was stopped before every item was found carries on searching "
+                + "when you Quick Search it again, at normal speed. Items already found stay found.", order--));
+
+            OffsetX = config.Bind(Interface, "Panel position: horizontal", 150, Describe(
+                "Distance of the panel's left edge from the centre of the screen, in UI units. "
+                + "Negative values put it left of the crosshair.", order--, new AcceptableValueRange<int>(-900, 900)));
+
+            OffsetY = config.Bind(Interface, "Panel position: vertical", 0, Describe(
+                "Height of the panel's centre above the centre of the screen, in UI units.",
+                order--, new AcceptableValueRange<int>(-500, 500)));
+
+            Scale = config.Bind(Interface, "Panel scale", 1f, Describe(
+                "Size of the panel, on top of the game's own UI scale.", order--, new AcceptableValueRange<float>(0.75f, 1.5f)));
+
+            Opacity = config.Bind(Interface, "Panel opacity", 0.92f, Describe(
+                "How solid the panel's background is.", order--, new AcceptableValueRange<float>(0.5f, 1f)));
+
+            MaxRows = config.Bind(Interface, "Visible rows", 8, Describe(
+                "How many rows the panel shows before it scrolls.", order--, new AcceptableValueRange<int>(4, 16)));
+
+            ShowIcons = config.Bind(Interface, "Show item icons", true, Describe("Show each item's icon.", order--));
+            ShowQuantities = config.Bind(Interface, "Show stack sizes", true, Describe("Show how many are in a stack.", order--));
+            ShowSizes = config.Bind(Interface, "Show item sizes", false, Describe("Show how many cells each item takes, such as 2x1.", order--));
+            ShowHints = config.Bind(Interface, "Show control hints", true, Describe("Show the keys at the bottom of the panel.", order--));
+            Transitions = config.Bind(Interface, "Smooth transitions", true, Describe(
+                "Fade the panel in and out and slide the selection. Off: everything changes at once. "
+                + "Input is never delayed either way.", order--));
+
+            CloseWhenEmpty = config.Bind(Interaction, "Close empty containers", false, Describe(
+                "Close Quick Search by itself a moment after a container is fully searched and holds nothing.", order--));
+
+            CloseOnLookAway = config.Bind(Interaction, "Close when looking away", false, Describe(
+                "Close Quick Search when you turn well away from the container. Walking out of reach "
+                + "always closes it.", order--));
+
+            WrapSelection = config.Bind(Interaction, "Wrap selection", false, Describe(
+                "Scrolling past the last item goes back to the first.", order--));
+
+            InvertScroll = config.Bind(Interaction, "Invert scroll direction", false, Describe(
+                "Scroll up to move down the list.", order--));
+
+            RangeMargin = config.Bind(Interaction, "Reach allowance (m)", 0.75f, Describe(
+                "How much farther than where you stood when opening it you can step away before Quick "
+                + "Search closes.", order--, new AcceptableValueRange<float>(0.25f, 1.5f)));
+
+            SelectionSound = config.Bind(Interaction, "Selection sound", false, Describe(
+                "Play the game's quiet menu tick when the selection moves.", order--));
+
+            UseCabinetLooter = config.Bind(Compatibility, "Use Cabinet Looter groups", true, Describe(
+                "With Cabinet Looter installed, Quick Search shows the whole filing cabinet the way that mod groups it.", order--));
+
+            UseJacketLooter = config.Bind(Compatibility, "Use Jacket Looter groups", true, Describe(
+                "With Jacket Looter installed, Quick Search shows neighbouring jackets the way that mod groups them.", order--));
+
+            CabinetLooterStatus = Status(config, "Cabinet Looter", order--);
+            JacketLooterStatus = Status(config, "Jacket Looter", order--);
+            UIFixesStatus = Status(config, "UI Fixes", order--);
+            OtherStatus = Status(config, "Other mods", order--);
+
+            DebugLogging = config.Bind(Debugging, "Diagnostic logging", false, Describe(
+                "Write what Quick Search does to LogOutput.log.", order--, null, advanced: true));
+            LogStates = config.Bind(Debugging, "Log state changes", false, Describe(
+                "Log every Quick Search state change (needs diagnostic logging).", order--, null, advanced: true));
+            LogTransfers = config.Bind(Debugging, "Log item transfers", false, Describe(
+                "Log every item taken and why a take failed (needs diagnostic logging).", order--, null, advanced: true));
+            LogCompatibility = config.Bind(Debugging, "Log compatibility details", true, Describe(
+                "Log detected mod versions and which integrations are active, once at startup.", order--, null, advanced: true));
+        }
+
+        private static ConfigEntry<string> Status(ConfigFile config, string mod, int order)
+        {
+            // Read-only, filled in at startup. Status values are never read back from the file.
+            ConfigEntry<string> entry = config.Bind(Compatibility, mod + " status", "Not checked yet",
+                new ConfigDescription("Detected by Quick Search at startup.", null,
+                    new ConfigurationManagerAttributes { Order = order, ReadOnly = true, HideDefaultButton = true }));
+            return entry;
+        }
+
+        private static ConfigDescription Describe(string text, int order, AcceptableValueBase range = null, bool advanced = false)
+        {
+            return new ConfigDescription(text, range, new ConfigurationManagerAttributes { Order = order, IsAdvanced = advanced });
+        }
+    }
+}

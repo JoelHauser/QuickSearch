@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/QuickSearch/QuickSearch.csproj" />
+  <Project Path="tests/QuickSearch.Tests/QuickSearch.Tests.csproj" />
+</Solution>
