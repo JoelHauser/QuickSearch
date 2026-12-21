@@ -1,32 +1,58 @@
 # Quick Search -- working notes for Claude
 
-Hold interact on a loot container: a compact in-world panel searches it with the game's own search
-and lets the player take items one by one, Tab for the full loot screen. Client only, one BepInEx
-plugin, GUID `com.mybutthasarash.quicksearch`, DLL `QuickSearch.dll`. Repo
+Hold interact on a loot container: a see-through loot card hangs beside the container, the
+game's own search fills it, and the player takes items one by one; Tab for the full loot screen.
+Client only, one BepInEx plugin, GUID `com.mybutthasarash.quicksearch`, DLL `QuickSearch.dll`. Repo
 https://github.com/JoelHauser/quicklootr (the repo is "quicklootr", the mod "Quick Search").
 
 How it works and why: `docs/TECHNICAL.md`. Read it before changing a hook.
 
 ## State (2026-12-21)
 
-**0.1.0 written, compiles, never run in game.** Built on the work machine against `C:\HUH` (SPT
-4.1.6, EFT 0.16.9.40743, patched Assembly-CSharp present). 13/13 unit tests pass. Zip packed
-(`dist\QuickSearch-0.1.0.zip`, DLL only). **GitHub pre-release v0.1.0** (tag moved to 6bfbd99 on 2026-12-21 to include look-away pausing, zip
-attached), never run in game; promote to a full release only after an in-game run. Not installed
-anywhere by Claude. The loot card is world-anchored beside the container (UI/CardAnchor.cs): it does
-not follow the view, avoids walls, and closes at the game's own loot reach.
+**GitHub pre-release v0.1.0**, tag on 6bfbd99 (re-created that day to include look-away pausing;
+the first v0.1.0 had 0 downloads). Zip `QuickSearch-0.1.0.zip` attached, DLL only. **Never run in
+game.** Built on the work machine against `C:\HUH` (SPT 4.1.6, EFT 0.16.9.40743, patched
+Assembly-CSharp present). 13/13 unit tests pass. Not installed anywhere by Claude. Promote to a
+full release only after Joel has run it in raid.
 
-Next: an in-game run on the home machine with the debug logging on, following
+## Design decisions (Joel's, 2026-12-21; keep them)
+
+- **The card belongs to the container, not the view.** It hangs at a world point beside the
+  container (`UI/CardAnchor.cs`) and is never clamped to the screen: turn away and it is out of
+  sight, turn back and it is in the same spot. It floats gently and shifts as the player moves;
+  sides are measured from the player's position, not the look direction.
+- **Never in or through walls.** Right, else left, else above, each used only with clear rays;
+  with none clear, the container's front facing the player. Never the screen centre (that is only
+  the optional "Fixed on screen" placement).
+- **See-through.** No frame, faint 30% tint, F12 opacity slider down to fully clear, shadowed text.
+  Item icons have no boxes and never overlap.
+- **Reach is the game's own**: closes when the container's nearest point is farther than
+  `LOOT_RAYCAST_DISTANCE` (1.0 m) from the eyes, the same reach needed to open it.
+- **The inventory animation plays** while the card is open (`SetInventoryOpened(true)`, as the loot
+  screen does).
+- **Turning away pauses**: search stops, hands come up (weapon usable), card stays open. Turning
+  back replays the inventory pose and resumes the search by itself; F12 toggle "Resume search when
+  you look back" (off: interact resumes). Take/select do nothing while the card is out of view.
+  Walking out of reach closes it as usual.
+
+## Next
+
+An in-game run on the home machine with the three debug logging options on, following
 `docs/TESTING.md` section 4 top to bottom. The riskiest unknowns, in order:
 
 1. Whether the hold reaches `ShowInventoryScreenLoot` armed (log: `Hold reached` then
-   `Idle -> Searching` / `opened ...`).
-2. Whether the player can walk with `SetInventoryOpened(true)` and no screen, and whether the pose
-   looks right.
-3. Whether `ActionPanel` or the owner gets interact/scroll first while the panel is open (both are
+   `opened ...`).
+2. How the inventory pose looks in first person with no screen over it, and whether walking
+   works with it (Joel wants it kept; if it looks wrong, ask before changing anything).
+3. Card placement: the right side picked, wall checks, no hopping, front fallback in corners;
+   the card fading out and back as the player turns.
+4. Turn away / turn back: search pauses and resumes, the weapon comes up and goes down without
+   glitches, no flicker at the edge of view.
+5. Whether `ActionPanel` or the owner gets interact/scroll first while the card is open (both are
    hooked through one handler, so either should work).
-4. The Tab handover during the 2-second opening (hook 5's duplicate-search guard).
-5. Panel look at real resolutions: font, placement beside the interaction menu's spot.
+6. The Tab handover during the 2-second opening (hook 5's duplicate-search guard).
+7. Text size and the stand-in font at real resolutions. Mockup of the look (from the code, not a
+   screenshot): https://claude.ai/artifact/RJ6CMHwo4yjbjvCJmA66pa
 
 ## Build
 
