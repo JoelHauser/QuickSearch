@@ -163,6 +163,11 @@ verified.
   rays against `LayersMaskController.HighPolyWithTerrainMask` (the mask the looters use for walls) show nothing between the container and the card's near edge, along the card's width, or between the eyes and the card. Hits on the container's own model don't count. The chosen side is kept while it stays clear, and re-tested 5 times a second.   The card is a screen overlay: the world point is projected with `WorldToScreenPoint` and converted into the canvas, so no geometry ever cuts it. It slides to new positions, and its scale follows distance within 0.88–1.1.
 - **Reach**: the game's interaction ray starts `BEHIND_CAST` (0.3 m) behind the eyes and must hit a loot container within `LOOT_RAYCAST_DISTANCE + BEHIND_CAST` (1.3 m), so the container must be within `LOOT_RAYCAST_DISTANCE` (1.0 m) of the eyes. Quick Search closes once the nearest point of the container's interaction collider is farther than `LOOT_RAYCAST_DISTANCE` from the eyes. Both values are read from `EFTHardSettings` at runtime. Facing direction doesn't matter, because turning is covered by "close when looking away". For a group, the nearest container counts.
 
+## Turning away
+
+`QuickSearchSession.UpdateFacing`: when the container's centre has been outside the camera's view for 0.3 s, every running search of the shown containers is stopped (`StopSearching`) and `SetInventoryOpened(false)` brings the hands up. The card stays open. Once the container has been back in view for 0.2 s, `SetInventoryOpened(true)` plays the inventory pose again. With *Resume search when you look back* on, the searches restart (`SearchContents`): the opened container first, then the group chain. With it off, the header reads "F TO SEARCH" and the next interact press restarts them.
+A restarted search is the game's own: known items stay known, and the per-item delay of the item in progress starts over (as does the 2-second opening, if it hadn't finished), so no time is gained. Searches ended by turning away are never counted as stopped by the player.
+
 ## State machine
 
 `Idle` → (BeginInteracting on Search) **ActivationPending** → (release) vanilla tap / (hold time)

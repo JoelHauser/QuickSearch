@@ -38,6 +38,7 @@ namespace QuickSearch
         // Interaction
         public static ConfigEntry<bool> CloseWhenEmpty;
         public static ConfigEntry<bool> CloseOnLookAway;
+        public static ConfigEntry<bool> ResumeOnLookBack;
         public static ConfigEntry<bool> WrapSelection;
         public static ConfigEntry<bool> InvertScroll;
         public static ConfigEntry<bool> SelectionSound;
@@ -109,6 +110,11 @@ namespace QuickSearch
             CloseOnLookAway = config.Bind(Interaction, "Close when looking away", false, Describe(
                 "Close Quick Search when you turn well away from the container. Stepping out of reach "
                 + "always closes it: the same reach the game allows for opening a container.", order--));
+
+            ResumeOnLookBack = config.Bind(Interaction, "Resume search when you look back", true, Describe(
+                "Turning away from the container stops its search and brings your weapon up; the card stays "
+                + "open. Turning back puts your hands back to looting and, with this on, carries on searching by "
+                + "itself. Off: press interact to carry on. Walking out of reach still closes the card.", order--));
 
             WrapSelection = config.Bind(Interaction, "Wrap selection", false, Describe(
                 "Scrolling past the last item goes back to the first.", order--));

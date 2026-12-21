@@ -10,7 +10,7 @@ Quick Search changes how you loot. It doesn't change what you find or how fast y
 
 ## The loot card
 
-The card belongs to the container, not to your view. It hangs beside the container like an object in the room, floating gently, and shifts a little as you move around. Turn away and it stays behind, out of sight. Turn back and it's still there. While it's out of view, interact and the wheel do nothing, so you never take something you can't see. Escape and Tab still work.
+The card belongs to the container, not to your view. It hangs beside the container like an object in the room, floating gently, and shifts a little as you move around. Turn away and it stays behind, out of sight. Turn back and it's still there. Turning away from the container also stops the search and brings your weapon back up, ready to fight. The card stays open. Turn back and your hands go back to looting, the inventory animation plays again, and the search carries on by itself. You can switch that off in F12, and then one press of interact carries it on. A resumed search works like any interrupted search in the game: items already found stay found, and the item it was in the middle of starts over, so no time is saved. While the card is out of view, interact and the wheel do nothing, so you never take something you can't see. Escape and Tab still work, and walking out of reach closes the card.
 
 It hangs on the container's right if there's room, else its left, else above it. "Right" is measured from where you stand, not where you look. Before taking a side, it checks that no wall stands between the container and the card, or between you and the card, so it never looks like it's in or behind a wall. If no side is clear, it hangs on the front of the container, facing you.
 

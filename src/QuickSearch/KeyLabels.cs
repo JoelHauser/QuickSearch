@@ -41,6 +41,21 @@ namespace QuickSearch
             return text.ToString();
         }
 
+        /// <summary>The interact key's name, for "F TO SEARCH".</summary>
+        public static string InteractKey()
+        {
+            KeyGroup[] bindings = null;
+            try
+            {
+                bindings = Singleton<SettingsManager>.Instance?.Control.Settings.GetAllKeyBindings();
+            }
+            catch (Exception)
+            {
+                // Fall back to the default name below.
+            }
+            return Key(bindings, EGameKey.Interact, "F").ToUpperInvariant();
+        }
+
         private static void Append(StringBuilder text, string key, string action)
         {
             if (text.Length > 0)

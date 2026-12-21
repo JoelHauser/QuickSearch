@@ -58,6 +58,11 @@ item transfers** on (F12 → Debugging), and keep `BepInEx/LogOutput.log` from e
 - [ ] Card hangs beside the container, not over it; turning the head doesn't move it against the container
 - [ ] Turn around: the card goes out of view; F and the wheel do nothing meanwhile; turn back: the card is in the same spot
 - [ ] Walk around the container (within reach): the card slides around with you, never jumps
+- [ ] Turn away mid-search: search stops (header "SEARCH STOPPED"), weapon comes up and can fire, card stays open
+- [ ] Turn back: inventory pose plays again, search carries on by itself; items already found are still there
+- [ ] Same with "Resume search when you look back" off: header "F TO SEARCH", one press resumes, the next takes
+- [ ] Glancing quickly past the edge of the view doesn't flicker the pose or the search
+- [ ] Turn away, then walk out of reach: the card closes as usual
 - [ ] Container against a wall on its right: card goes left (or above); never appears in or behind a wall
 - [ ] Container in a tight corner with no clear side: card hangs on the container's front, facing you
 - [ ] Background opacity 0: card fully clear, text still readable over a bright wall

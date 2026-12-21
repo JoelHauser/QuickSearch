@@ -153,6 +153,23 @@ namespace QuickSearch.UI
 
         private static readonly Side[] Order = { Side.Right, Side.Left, Side.Above };
 
+        /// <summary>Centre of the container (of the whole group), for "is it in view".</summary>
+        public Vector3 Centre()
+        {
+            if (_colliders.Count > 0 && _colliders[0] != null)
+            {
+                return Bounds().center;
+            }
+            foreach (Transform container in _containers)
+            {
+                if (container != null)
+                {
+                    return container.position;
+                }
+            }
+            return Vector3.zero;
+        }
+
         private Bounds Bounds()
         {
             Bounds bounds = _colliders[0].bounds;

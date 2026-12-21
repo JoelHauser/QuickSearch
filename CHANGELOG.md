@@ -11,4 +11,5 @@ First build.
 - Cabinet Looter and Jacket Looter groups shown drawer by drawer and jacket by jacket. UI Fixes' quick-move rules apply to takes.
 - The loot card hangs beside the container on a side free of walls, frameless and see-through (background opacity slider down to fully clear, shadowed text).
 - Closes at the game's own reach for opening a container.
+- Turning away stops the search and brings the weapon up, with the card left open; turning back plays the inventory pose again and resumes the search (by itself, or on interact if you turn that off).
 - F12 settings for hold time, placement, scale, opacity, rows, icons, stack sizes, item sizes, hints, transitions and closing behaviour.

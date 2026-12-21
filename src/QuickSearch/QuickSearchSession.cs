@@ -94,6 +94,18 @@ namespace QuickSearch
         private float _transferStarted;
 
         private float _emptySince = -1f;
+
+        /// <summary>Turned away from the container: searches stopped, hands out of the looting pose.</summary>
+        private bool _away;
+        private float _awaySince = -1f;
+        private float _backSince = -1f;
+
+        /// <summary>Back from turning away with "resume by itself" off: interact carries on searching.</summary>
+        private bool _awaitingResume;
+
+        /// <summary>How long the container must be out of view before the search stops, and back in view before it resumes.</summary>
+        private const float AwayDelay = 0.3f;
+        private const float BackDelay = 0.2f;
         private string _lastNotification;
         private float _lastNotificationAt;
 
@@ -256,6 +268,7 @@ namespace QuickSearch
                 _dirty = true;
             }
 
+            UpdateFacing();
             UpdateSearchChain();
 
             if (_dirty)
@@ -452,13 +465,16 @@ namespace QuickSearch
                     anySearching = true;
                     _wasSearching.Add(section);
                 }
-                else if (_wasSearching.Remove(section) && IsUnfinished(section))
+                else if (_wasSearching.Remove(section) && IsUnfinished(section) && !Paused)
                 {
+                    // Ended with items still hidden while the player was facing it: it failed or
+                    // was stopped, and is not restarted. A search ended by turning away (which can
+                    // take a frame to leave the list) is not counted.
                     _stopped.Add(section);
                 }
             }
 
-            if (_group != null && _group.AutoSearch && CanStartSearch())
+            if (_group != null && _group.AutoSearch && !Paused && CanStartSearch())
             {
                 foreach (ContainerSection section in _searchOrder)
                 {
@@ -472,7 +488,9 @@ namespace QuickSearch
                 }
             }
 
-            State next = anySearching || ChainWillContinue() ? State.Searching : State.Complete;
+            // Paused with something left to search still counts as searching: the card stays a
+            // search in progress (and "close empty containers" waits), it is just not running.
+            State next = anySearching || ChainWillContinue() || (Paused && AnyUnfinished()) ? State.Searching : State.Complete;
             if (next != _state)
             {
                 SetState(next, next == State.Complete ? "search finished" : "searching");
@@ -595,14 +613,14 @@ namespace QuickSearch
                 }
             }
 
-            bool anySearching = _state == State.Searching;
-            if (firstItemRow < 0 && !anySearching)
+            bool running = AnyRunning();
+            if (firstItemRow < 0 && !running)
             {
-                _rows.Add(PanelRow.Empty(_display.Count > 1 ? "Nothing found" : "Empty"));
+                _rows.Add(PanelRow.Empty(Paused ? "Search stopped" : _display.Count > 1 ? "Nothing found" : "Empty"));
             }
 
             ResolveSelection();
-            _panel?.SetRows(_rows, _selectedIndex, HeaderStatus(), anySearching);
+            _panel?.SetRows(_rows, _selectedIndex, HeaderStatus(), running);
         }
 
         private void CollectKnownItems(ContainerSection section)
@@ -641,6 +659,10 @@ namespace QuickSearch
 
         private string HeaderStatus()
         {
+            if (Paused && AnyUnfinished())
+            {
+                return _awaitingResume ? KeyLabels.InteractKey() + " TO SEARCH" : "SEARCH STOPPED";
+            }
             if (_state == State.Searching)
             {
                 return "SEARCHING";
@@ -727,6 +749,12 @@ namespace QuickSearch
             if (!CardInView)
             {
                 // Turned away from the container: nothing is taken that the player cannot see.
+                return;
+            }
+            if (_awaitingResume)
+            {
+                // "Resume by itself" is off: this press carries on the search, the next one takes.
+                ResumeSearches("interact pressed");
                 return;
             }
             Item item = _selected;
@@ -847,6 +875,165 @@ namespace QuickSearch
             Vector3 eyes = ray.origin + ray.direction * behind;
             distance = _anchor.DistanceFrom(eyes);
             return distance > reach;
+        }
+
+        private bool Paused => _away || _awaitingResume;
+
+        private bool AnyRunning()
+        {
+            foreach (ContainerSection section in _display)
+            {
+                if (IsSearching(section))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private bool AnyUnfinished()
+        {
+            foreach (ContainerSection section in _display)
+            {
+                if (IsUnfinished(section))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Turning away from the container stops its search and brings the hands up (the card stays
+        /// open, out of view); turning back puts the hands back in the looting pose and carries on
+        /// searching, by itself or on the next interact press. Short delays keep a glance at the edge
+        /// of view from flickering it.
+        /// </summary>
+        private void UpdateFacing()
+        {
+            bool facing = ContainerInView();
+            float now = Time.unscaledTime;
+            if (!_away)
+            {
+                if (facing)
+                {
+                    _awaySince = -1f;
+                }
+                else if (_awaySince < 0f)
+                {
+                    _awaySince = now;
+                }
+                else if (now - _awaySince >= AwayDelay)
+                {
+                    GoAway();
+                }
+            }
+            else
+            {
+                if (!facing)
+                {
+                    _backSince = -1f;
+                }
+                else if (_backSince < 0f)
+                {
+                    _backSince = now;
+                }
+                else if (now - _backSince >= BackDelay)
+                {
+                    ComeBack();
+                }
+            }
+        }
+
+        private void GoAway()
+        {
+            _away = true;
+            _awaySince = -1f;
+            _backSince = -1f;
+            foreach (ContainerSection section in _display)
+            {
+                if (IsSearching(section))
+                {
+                    // Not the player's own stop: keep it out of the chain's "stopped" list.
+                    _wasSearching.Remove(section);
+                    Try(() => _searcher.StopSearching(section.Item.Id), "pause a search");
+                }
+            }
+            Try(RestoreHands, "bring the hands up");
+            if (Diagnostics.States)
+            {
+                Diagnostics.Debug("Turned away: search stopped, hands up, card stays open.");
+            }
+            _dirty = true;
+        }
+
+        private void ComeBack()
+        {
+            _away = false;
+            _awaySince = -1f;
+            _backSince = -1f;
+            Try(() =>
+            {
+                if (!_inventoryFlagSet && _player != null)
+                {
+                    _player.SetInventoryOpened(true);
+                    _inventoryFlagSet = true;
+                }
+            }, "put the hands back to looting");
+            if (Diagnostics.States)
+            {
+                Diagnostics.Debug("Turned back: hands to looting" + (AnyUnfinished() ? (Settings.ResumeOnLookBack.Value ? ", search resumes." : ", waiting for interact.") : "."));
+            }
+            if (!AnyUnfinished())
+            {
+                _awaitingResume = false;
+            }
+            else if (Settings.ResumeOnLookBack.Value)
+            {
+                ResumeSearches("turned back");
+            }
+            else
+            {
+                _awaitingResume = true;
+            }
+            _dirty = true;
+        }
+
+        /// <summary>
+        /// Carries on where the search stopped, the way the game resumes any interrupted search:
+        /// items already found stay found; the item it was in the middle of is started over, so no
+        /// time is gained. The opened container first, then the group's chain as before.
+        /// </summary>
+        private void ResumeSearches(string reason)
+        {
+            _awaitingResume = false;
+            ContainerSection opened = OpenedSection();
+            if (IsUnfinished(opened) && !IsSearching(opened) && CanStartSearch())
+            {
+                StartSearch(opened);
+            }
+            foreach (ContainerSection section in _display)
+            {
+                if (!section.IsOpened && IsUnfinished(section) && !_stopped.Contains(section))
+                {
+                    // Let the chain pick it up again (the mod's own auto-search setting still applies).
+                    _started.Remove(section);
+                }
+            }
+            Diagnostics.Debug("Search resumed: " + reason + ".");
+            _dirty = true;
+        }
+
+        /// <summary>The container (its centre) is in front of the camera and on screen.</summary>
+        private bool ContainerInView()
+        {
+            Camera camera = Camera.main;
+            if (camera == null)
+            {
+                return true;
+            }
+            Vector3 view = camera.WorldToViewportPoint(_anchor.Centre());
+            return view.z > 0f && view.x > -0.05f && view.x < 1.05f && view.y > -0.05f && view.y < 1.05f;
         }
 
         private bool LookingAway()
