@@ -176,6 +176,9 @@ namespace QuickSearch
         /// <summary>The cursor is up over the card.</summary>
         public static bool PointerUp => _session != null && _session.PointerActive;
 
+        /// <summary>A swing right before or after a card (its hands still in, or coming out of, the looting pose).</summary>
+        public static bool BlocksMelee(ECommand command) => MeleeGuard.Blocks(_session != null ? _session.Player : _lastPlayer, command);
+
         /// <summary>From both input hooks. True: the command was Quick Search's.</summary>
         public static bool TryHandleCommand(ECommand command, out InputNode.ETranslateResult result)
         {
@@ -210,6 +213,7 @@ namespace QuickSearch
                         // Hands are in the inventory pose (as with the loot screen up): no aiming,
                         // firing, reloading or weapon checks until the player looks away or closes.
                         // Left click also belongs to the card pointer while it is up.
+                        // Turned away the player may always fire, also with an item window still open.
                         result = InputNode.ETranslateResult.Block;
                         return true;
                     }

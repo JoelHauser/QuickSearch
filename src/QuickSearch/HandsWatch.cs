@@ -22,6 +22,8 @@ namespace QuickSearch
         private const float TooLongEvent = 15f;
         /// <summary>Longer than any reload, burst or look at a weapon.</summary>
         private const float TooLongOperation = 25f;
+        /// <summary>A swing takes about a second.</summary>
+        private const float TooLongSwing = 4f;
         private const float ForceAfter = 2f;
         private const float Interval = 0.1f;
 
@@ -41,6 +43,7 @@ namespace QuickSearch
         private static int _blockStep;
         private static float _next;
         private static IntPtr _operation;
+        private static float _swingSince = -1f;
         private static float _operationSince;
 
         /// <param name="cardPlayer">The player while a card is open, else null.</param>
@@ -69,6 +72,7 @@ namespace QuickSearch
             {
                 Player.FirearmController weapon = _player.HandsController.TryCast<Player.FirearmController>();
                 bool changing = WatchChange(weapon, cardPlayer != null, now);
+                WatchSwing(now);
                 WatchBlock(changing, now);
                 WatchOperation(changing ? null : weapon, now);
             }
@@ -87,6 +91,27 @@ namespace QuickSearch
             _block = null;
             _blockStep = 0;
             _operation = IntPtr.Zero;
+            _swingSince = -1f;
+        }
+
+        /// <summary>A melee swing whose end never comes: the next weapon change waits for it and locks everything.</summary>
+        private static void WatchSwing(float now)
+        {
+            Player.KnifeController knife = MeleeGuard.Swinging(_player);
+            if (knife == null)
+            {
+                _swingSince = -1f;
+            }
+            else if (_swingSince < 0f)
+            {
+                _swingSince = now;
+            }
+            else if (now - _swingSince > TooLongSwing)
+            {
+                _swingSince = now;
+                Diagnostics.Warning("A melee swing has hung for " + TooLongSwing + " s (" + DescribeHands() + "). Ending it.");
+                MeleeGuard.End(_player, knife);
+            }
         }
 
         /// <summary>

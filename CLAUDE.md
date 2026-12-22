@@ -93,6 +93,7 @@ did not. Cause: UI Fixes' force swap key is Alt (`SwapPatches.IsForceSwapPressed
 - Third broken raid 2026-12-22 17:01 with 7adcae33: HandsWatch logged nothing, so it is NOT ProcessStatus and NOT a hands item event.
 - Ruled out by disassembly: UIEventSystem window scopes (InfoWindow.IsModal is false; Window.TranslateInput only blocks when modal), an operation queue (SinglePlayerInventoryController.ExecuteAsync runs synchronously in 5.0), an orphaned (un)load event (only blocks related items).
 - Not ruled out: a weapon operation that never returns to Idling (FirearmController.CanExecute, InCanNotBeInterruptedOperation). HandsWatch.WatchOperation now ends one after 25 s.
+- Fourth raid 17:15 (e4afc2c6) CAUGHT IT: KnifeController in hands, key 1 -> ProcessStatus Scheduled + RemoveFromHandsEventArgs of the knife for 10 s; FastForward did nothing, "letting go" freed it. By elimination the knife was in Kick (Kick has no FastForward and no SetInventoryOpened, HideWeapon only plans; checked in the 5.0 binary). The trace had no operation name, so Kick is inferred, not seen. MeleeGuard + HandsWatch.WatchSwing are the fix; the trace now prints "melee <operation>".
 - Next log: read "Input state:" (WindowInput.Trace, starts at the first item window opened on a card, one line per change, max 80) and "Key ... changed nothing" lines. Remove both once explained.
 
 ## State (2026-12-21)

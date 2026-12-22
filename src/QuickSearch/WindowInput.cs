@@ -265,6 +265,11 @@ namespace QuickSearch
             {
                 text.Append(", ").Append(weapon.CurrentOperation?.GetIl2CppType().Name);
             }
+            Player.KnifeController knife = player.HandsController != null ? player.HandsController.TryCast<Player.KnifeController>() : null;
+            if (knife != null)
+            {
+                text.Append(", melee ").Append(knife.CurrentOperation?.GetIl2CppType().Name).Append(knife.IsInventoryOpen() ? " (animation in the looting pose)" : "");
+            }
             text.Append(player.HandsController != null && player.HandsController.InCanNotBeInterruptedOperation() ? ", cannot be interrupted" : "");
             text.Append(player.StateIsSuitableForHandInput ? "" : "; state not suitable").Append(player.MovementContext.IsAnimatorInteractionOn ? "; body interacting" : "")
                 .Append(player.IsInBufferZone ? "; buffer zone" : "").Append(player.IsInventoryOpened ? "; looting pose" : "");
