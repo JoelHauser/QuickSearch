@@ -55,7 +55,7 @@ namespace QuickSearch
             {
                 return false;
             }
-            if (!(player.InteractableObject is LootableContainer container) || !IsSupported(container))
+            if (!(player.InteractableObject?.TryCast<LootableContainer>() is LootableContainer container) || !IsSupported(container))
             {
                 return false;
             }
@@ -139,14 +139,14 @@ namespace QuickSearch
                    && container.isActiveAndEnabled
                    && container.DoorState == EDoorState.Shut
                    && container.ItemOwner != null
-                   && container.ItemOwner.RootItem is SearchableItem;
+                   && container.ItemOwner.RootItem?.TryCast<SearchableItem>() != null;
         }
 
         private static void RunVanilla(Pending pending)
         {
             try
             {
-                pending.Action.Action();
+                pending.Action.Action.Invoke();
             }
             catch (System.Exception e)
             {

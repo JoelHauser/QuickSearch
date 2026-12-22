@@ -51,7 +51,7 @@ namespace QuickSearch.Compat
 
             if (Settings.LogCompatibility.Value)
             {
-                QuickSearchPlugin.Log.LogInfo("Compatibility: Cabinet Looter: " + Settings.CabinetLooterStatus.Value
+                QuickSearchPlugin.Logger.LogInfo("Compatibility: Cabinet Looter: " + Settings.CabinetLooterStatus.Value
                                               + ". Jacket Looter: " + Settings.JacketLooterStatus.Value
                                               + ". UI Fixes: " + Settings.UIFixesStatus.Value
                                               + ". Other: " + Settings.OtherStatus.Value + ".");
@@ -60,7 +60,7 @@ namespace QuickSearch.Compat
 
         public static bool TryGet(string guid, out PluginInfo info)
         {
-            return Chainloader.PluginInfos.TryGetValue(guid, out info) && info != null;
+            return BepInEx.Unity.IL2CPP.IL2CPPChainloader.Instance.Plugins.TryGetValue(guid, out info) && info != null;
         }
 
         private static string Describe(string guid, LooterGroupAdapter adapter)

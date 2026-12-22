@@ -47,17 +47,17 @@ namespace QuickSearch
         /// <summary>GridItemView.GetStackColor.</summary>
         private static string StackColour(Item item)
         {
-            if (item is Money)
+            if (item?.TryCast<Money>() != null)
             {
                 return "#8db500";
             }
-            return item is Ammo ? "#dadabc" : "#b6c1c7";
+            return item?.TryCast<Ammo>() != null ? "#dadabc" : "#b6c1c7";
         }
 
         /// <summary>The type-specific value, or null when the item has none (the stack count stays).</summary>
         private static string Specific(Item item, Player.PlayerInventoryController controller, bool examined)
         {
-            if (item is Weapon weapon)
+            if (item?.TryCast<Weapon>() is Weapon weapon)
             {
                 Magazine magazine = weapon.GetCurrentMagazine();
                 int count = 0;
@@ -71,7 +71,7 @@ namespace QuickSearch
                 {
                     foreach (Slot chamber in weapon.Chambers)
                     {
-                        if (chamber.ContainedItem is Ammo)
+                        if (chamber.ContainedItem?.TryCast<Ammo>() != null)
                         {
                             count++;
                         }
@@ -103,7 +103,7 @@ namespace QuickSearch
                 if (any)
                 {
                     return maxDurability > Mathf.Epsilon
-                        ? Value(item, controller, examined, durability <= 0f ? "#ff0000" : "#ffffff", Mathf.Round(durability), Mathf.Round(maxDurability))
+                        ? Value(item, controller, examined, durability <= 0f ? "#ff0000" : "#ffffff", UMath.Round(durability), UMath.Round(maxDurability))
                         : null;
                 }
             }
@@ -115,23 +115,23 @@ namespace QuickSearch
                 return Value(item, controller, examined, sideEffect.Value / sideEffect.MaxResource < 0.15f ? "red" : "#009225",
                     (int)sideEffect.Value, sideEffect.MaxResource, "#009225");
             }
-            if (item is Magazine mag)
+            if (item?.TryCast<Magazine>() is Magazine mag)
             {
                 return Value(item, controller, examined, "#dadabc", mag.Count, mag.MaxCount);
             }
-            if (item is AmmoBox box)
+            if (item?.TryCast<AmmoBox>() is AmmoBox box)
             {
                 return Value(item, controller, examined, "#dadabc", box.Count, box.MaxCount);
             }
             MedKitComponent medkit = item.GetItemComponent<MedKitComponent>();
             if (medkit != null)
             {
-                return Value(item, controller, examined, "#ff5335", Mathf.RoundToInt(medkit.HpResource), Mathf.RoundToInt(medkit.MaxHpResource));
+                return Value(item, controller, examined, "#ff5335", UMath.RoundToInt(medkit.HpResource), UMath.RoundToInt(medkit.MaxHpResource));
             }
             FoodDrinkComponent food = item.GetItemComponent<FoodDrinkComponent>();
             if (food != null && food.MaxResource > 1f)
             {
-                return Value(item, controller, examined, "#ff5335", Mathf.RoundToInt(food.HpPercent), Mathf.RoundToInt(food.MaxResource));
+                return Value(item, controller, examined, "#ff5335", UMath.RoundToInt(food.HpPercent), UMath.RoundToInt(food.MaxResource));
             }
             if (item.GetItemComponent<DogtagComponent>() != null)
             {
@@ -151,7 +151,7 @@ namespace QuickSearch
                     ? Value(item, controller, examined, "#ff5335", uses - key.NumberOfUsages, uses)
                     : null;
             }
-            if (item is RepairKit kit)
+            if (item?.TryCast<RepairKit>() is RepairKit kit)
             {
                 float left = kit.Resource;
                 float half = kit.MaxRepairResource / 2f;
@@ -180,7 +180,7 @@ namespace QuickSearch
                 if (magazine != null && !item.UnlimitedCount)
                 {
                     Profile profile = controller.Profile;
-                    int skill = Mathf.Max(profile.MagDrillsMastering, profile.CheckedMagazineSkillLevel(magazine.Id), magazine.CheckOverride);
+                    int skill = UMath.Max(profile.MagDrillsMastering, profile.CheckedMagazineSkillLevel(magazine.Id), magazine.CheckOverride);
                     return magazine.GetAmmoCountByLevel(Convert.ToInt32(current), Convert.ToInt32(max), skill, colour,
                         controller.CheckedMagazine(magazine), controller.IsItemEquipped(item), ValueFormat);
                 }

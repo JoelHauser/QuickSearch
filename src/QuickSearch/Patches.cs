@@ -1,5 +1,9 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
+using SPTushonka.Reflection.Patching;
 using EFT;
 using EFT.InputSystem;
 using EFT.InventoryLogic;
@@ -29,37 +33,23 @@ namespace QuickSearch
     /// </summary>
     internal static class Patches
     {
-        private static readonly AccessTools.FieldRef<ActionPanel, GamePlayerOwner> ActionPanelOwnerRef =
-            AccessTools.FieldRefAccess<ActionPanel, GamePlayerOwner>("_owner");
-
+        /// <summary>SPT 5: every hook is a ModulePatch (SPT0014), one instance per target, found by name and checked against
+        /// the 1.3.5 signatures: ActionPanel/EftGamePlayerOwner.TranslateCommand(ECommand), ShowInventoryScreenLoot(CompoundItem,
+        /// Il2CppSystem.Action, bool), InteractionsChangedHandler(), SearchContents(SearchableItem).</summary>
         public static void Apply(Harmony harmony)
         {
-            harmony.Patch(
-                Require(AccessTools.DeclaredMethod(typeof(ActionPanel), nameof(ActionPanel.TranslateCommand), new[] { typeof(ECommand) })),
-                prefix: new HarmonyMethod(typeof(Patches), nameof(ActionPanelCommandPrefix)));
-
-            harmony.Patch(
-                Require(AccessTools.DeclaredMethod(typeof(EftGamePlayerOwner), nameof(EftGamePlayerOwner.TranslateCommand), new[] { typeof(ECommand) })),
-                prefix: new HarmonyMethod(typeof(Patches), nameof(OwnerCommandPrefix)));
-
-            harmony.Patch(
-                Require(AccessTools.DeclaredMethod(typeof(EftGamePlayerOwner), nameof(EftGamePlayerOwner.ShowInventoryScreenLoot),
-                    new[] { typeof(CompoundItem), typeof(Action), typeof(bool) })),
-                prefix: new HarmonyMethod(typeof(Patches), nameof(ShowLootPrefix)));
-
-            harmony.Patch(
-                Require(AccessTools.DeclaredMethod(typeof(GamePlayerOwner), nameof(GamePlayerOwner.InteractionsChangedHandler), Type.EmptyTypes)),
-                prefix: new HarmonyMethod(typeof(Patches), nameof(InteractionsChangedPrefix)));
-
-            harmony.Patch(
-                Require(AccessTools.DeclaredMethod(typeof(PlayerSearchController), nameof(PlayerSearchController.SearchContents), new[] { typeof(SearchableItem) })),
-                prefix: new HarmonyMethod(typeof(Patches), nameof(SearchContentsPrefix)));
+            Enable(new ActionPanelCommandPatch(Require(Declared(typeof(ActionPanel), nameof(ActionPanel.TranslateCommand), 1))));
+            Enable(new OwnerCommandPatch(Require(Declared(typeof(EftGamePlayerOwner), nameof(EftGamePlayerOwner.TranslateCommand), 1))));
+            Enable(new ShowLootPatch(Require(Declared(typeof(EftGamePlayerOwner), nameof(EftGamePlayerOwner.ShowInventoryScreenLoot), 3))));
+            Enable(new InteractionsChangedPatch(Require(Declared(typeof(GamePlayerOwner), nameof(GamePlayerOwner.InteractionsChangedHandler), 0))));
+            Enable(new SearchContentsPatch(Require(Declared(typeof(PlayerSearchController), nameof(PlayerSearchController.SearchContents), 1))));
         }
 
-        /// <summary>6. GamePlayerOwner.TranslateAxes: the card's mouse pointer. Optional: without it the card works, the pointer doesn't.</summary>
+        /// <summary>6. GamePlayerOwner.TranslateAxes + PlayerOwner.ShouldLockCursor: the card's mouse. Optional: without them
+        /// the card works, the cursor doesn't.</summary>
         public static void ApplyOptional(Harmony harmony)
         {
-            MethodInfo axes = AccessTools.DeclaredMethod(typeof(GamePlayerOwner), nameof(GamePlayerOwner.TranslateAxes), new[] { typeof(float[]).MakeByRefType() });
+            MethodInfo axes = Declared(typeof(GamePlayerOwner), nameof(GamePlayerOwner.TranslateAxes), 1);
             if (axes == null)
             {
                 Diagnostics.Error("GamePlayerOwner.TranslateAxes not found: the card's mouse pointer is off.");
@@ -67,11 +57,11 @@ namespace QuickSearch
             }
             try
             {
-                harmony.Patch(axes, prefix: new HarmonyMethod(typeof(Patches), nameof(AxesPrefix)));
-                MethodInfo cursor = AccessTools.DeclaredMethod(typeof(PlayerOwner), nameof(PlayerOwner.ShouldLockCursor), Type.EmptyTypes);
+                Enable(new AxesPatch(axes));
+                MethodInfo cursor = Declared(typeof(PlayerOwner), nameof(PlayerOwner.ShouldLockCursor), 0);
                 if (cursor != null)
                 {
-                    harmony.Patch(cursor, postfix: new HarmonyMethod(typeof(Patches), nameof(CursorPostfix)));
+                    Enable(new CursorPatch(cursor));
                 }
                 else
                 {
@@ -82,6 +72,30 @@ namespace QuickSearch
             {
                 Diagnostics.Error("Could not hook the mouse for the card pointer; the card works without it: " + e);
             }
+        }
+
+        private static readonly List<QuickSearchPatch> Enabled = new List<QuickSearchPatch>();
+
+        private static void Enable(QuickSearchPatch patch)
+        {
+            if (!patch.TryEnable())
+            {
+                throw new InvalidOperationException("Patch " + patch.GetType().Name + " could not be applied.");
+            }
+            Enabled.Add(patch);
+        }
+
+        /// <summary>Takes every Quick Search patch off (startup failure, unload).</summary>
+        public static void DisableAll()
+        {
+            QuickSearchPatch.DisableAll();
+            Enabled.Clear();
+        }
+
+        /// <summary>The one declared method of that name with that many parameters.</summary>
+        private static MethodInfo Declared(Type type, string name, int parameters)
+        {
+            return AccessTools.GetDeclaredMethods(type).FirstOrDefault(m => m.Name == name && m.GetParameters().Length == parameters);
         }
 
         /// <summary>While the card pointer is up, the player's input node asks for the cursor instead of a lock: the game shows its own cursor, as with the inventory open.</summary>
@@ -100,7 +114,7 @@ namespace QuickSearch
             }
         }
 
-        private static void AxesPrefix(GamePlayerOwner __instance, ref float[] axes)
+        private static void AxesPrefix(GamePlayerOwner __instance, ref Il2CppStructArray<float> axes)
         {
             try
             {
@@ -133,7 +147,7 @@ namespace QuickSearch
                 }
                 if (command == ECommand.BeginInteracting)
                 {
-                    GamePlayerOwner owner = ActionPanelOwnerRef(__instance);
+                    GamePlayerOwner owner = __instance._owner;
                     if (owner != null && ActivationInput.TryBegin(owner, owner.AvailableInteractionState.Value))
                     {
                         __result = InputNode.ETranslateResult.Block;
@@ -176,7 +190,7 @@ namespace QuickSearch
             return true;
         }
 
-        private static bool ShowLootPrefix(EftGamePlayerOwner __instance, CompoundItem loot, Action callback, bool isFakeContainer)
+        private static bool ShowLootPrefix(EftGamePlayerOwner __instance, CompoundItem loot, Il2CppSystem.Action callback, bool isFakeContainer)
         {
             try
             {
@@ -215,6 +229,62 @@ namespace QuickSearch
                 }
             }
             return true;
+        }
+
+        private sealed class ActionPanelCommandPatch : QuickSearchTargetPatch
+        {
+            internal ActionPanelCommandPatch(MethodBase target) : base(target) { }
+
+            [PatchPrefix]
+            private static bool Prefix(ActionPanel __instance, ECommand command, ref InputNode.ETranslateResult __result) => ActionPanelCommandPrefix(__instance, command, ref __result);
+        }
+
+        private sealed class OwnerCommandPatch : QuickSearchTargetPatch
+        {
+            internal OwnerCommandPatch(MethodBase target) : base(target) { }
+
+            [PatchPrefix]
+            private static bool Prefix(EftGamePlayerOwner __instance, ECommand command, ref InputNode.ETranslateResult __result) => OwnerCommandPrefix(__instance, command, ref __result);
+        }
+
+        private sealed class ShowLootPatch : QuickSearchTargetPatch
+        {
+            internal ShowLootPatch(MethodBase target) : base(target) { }
+
+            [PatchPrefix]
+            private static bool Prefix(EftGamePlayerOwner __instance, CompoundItem loot, Il2CppSystem.Action callback, bool isFakeContainer) => ShowLootPrefix(__instance, loot, callback, isFakeContainer);
+        }
+
+        private sealed class InteractionsChangedPatch : QuickSearchTargetPatch
+        {
+            internal InteractionsChangedPatch(MethodBase target) : base(target) { }
+
+            [PatchPrefix]
+            private static bool Prefix(GamePlayerOwner __instance) => InteractionsChangedPrefix(__instance);
+        }
+
+        private sealed class SearchContentsPatch : QuickSearchTargetPatch
+        {
+            internal SearchContentsPatch(MethodBase target) : base(target) { }
+
+            [PatchPrefix]
+            private static bool Prefix(PlayerSearchController __instance, SearchableItem searchableItem) => SearchContentsPrefix(__instance, searchableItem);
+        }
+
+        private sealed class AxesPatch : QuickSearchTargetPatch
+        {
+            internal AxesPatch(MethodBase target) : base(target) { }
+
+            [PatchPrefix]
+            private static void Prefix(GamePlayerOwner __instance, ref Il2CppStructArray<float> axes) => AxesPrefix(__instance, ref axes);
+        }
+
+        private sealed class CursorPatch : QuickSearchTargetPatch
+        {
+            internal CursorPatch(MethodBase target) : base(target) { }
+
+            [PatchPostfix]
+            private static void Postfix(PlayerOwner __instance, ref ECursorResult __result) => CursorPostfix(__instance, ref __result);
         }
     }
 }

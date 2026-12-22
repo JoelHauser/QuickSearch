@@ -1,4 +1,6 @@
+using Il2CppInterop.Runtime;
 using System;
+using SPTushonka.Reflection.Il2Cpp;
 using System.Collections.Generic;
 using EFT;
 using EFT.InventoryLogic;
@@ -24,25 +26,27 @@ namespace QuickSearch.UI
     /// </summary>
     internal sealed class QuickSearchPanel : MonoBehaviour
     {
+        public QuickSearchPanel(System.IntPtr pointer) : base(pointer) { }
+
         // ---- palette ------------------------------------------------------------------
-        private static readonly Color Plate = new Color(0.071f, 0.075f, 0.068f, 1f);
-        private static readonly Color Rule = new Color(1f, 1f, 1f, 0.07f);
-        private static readonly Color TitleColor = new Color(0.87f, 0.86f, 0.81f, 1f);
-        private static readonly Color TextColor = new Color(0.80f, 0.79f, 0.74f, 1f);
-        private static readonly Color DimText = new Color(0.55f, 0.56f, 0.51f, 1f);
-        private static readonly Color HeadingText = new Color(0.66f, 0.66f, 0.60f, 1f);
-        private static readonly Color SelectFill = new Color(0.34f, 0.35f, 0.30f, 0.45f);
-        private static readonly Color SelectMark = new Color(0.86f, 0.84f, 0.75f, 0.95f);
+        private static readonly Color Plate = new Color { r = 0.071f, g = 0.075f, b = 0.068f, a = 1f };
+        private static readonly Color Rule = new Color { r = 1f, g = 1f, b = 1f, a = 0.07f };
+        private static readonly Color TitleColor = new Color { r = 0.87f, g = 0.86f, b = 0.81f, a = 1f };
+        private static readonly Color TextColor = new Color { r = 0.80f, g = 0.79f, b = 0.74f, a = 1f };
+        private static readonly Color DimText = new Color { r = 0.55f, g = 0.56f, b = 0.51f, a = 1f };
+        private static readonly Color HeadingText = new Color { r = 0.66f, g = 0.66f, b = 0.60f, a = 1f };
+        private static readonly Color SelectFill = new Color { r = 0.34f, g = 0.35f, b = 0.30f, a = 0.45f };
+        private static readonly Color SelectMark = new Color { r = 0.86f, g = 0.84f, b = 0.75f, a = 0.95f };
         /// <summary>No box behind icons: each icon floats on its own row, clear of the next.</summary>
-        private static readonly Color IconBack = new Color(1f, 1f, 1f, 0f);
+        private static readonly Color IconBack = new Color { r = 1f, g = 1f, b = 1f, a = 0f };
         /// <summary>An item not searched yet: the game's grid shows only a grey block of its size.</summary>
-        private static readonly Color UnknownBlock = new Color(0.44f, 0.45f, 0.42f, 0.55f);
+        private static readonly Color UnknownBlock = new Color { r = 0.44f, g = 0.45f, b = 0.42f, a = 0.55f };
         /// <summary>Where a found item's row starts fading up from, so the reveal reads.</summary>
         private const float RevealFrom = 0.2f;
         // Grid style: the loot screen's look, a dark cell field with faint cell lines.
-        private static readonly Color CellField = new Color(0.05f, 0.055f, 0.055f, 0.6f);
-        private static readonly Color CellLine = new Color(1f, 1f, 1f, 0.09f);
-        private static readonly Color FrameColor = new Color(0.86f, 0.84f, 0.75f, 0.95f);
+        private static readonly Color CellField = new Color { r = 0.05f, g = 0.055f, b = 0.055f, a = 0.6f };
+        private static readonly Color CellLine = new Color { r = 1f, g = 1f, b = 1f, a = 0.09f };
+        private static readonly Color FrameColor = new Color { r = 0.86f, g = 0.84f, b = 0.75f, a = 0.95f };
         /// <summary>The game's grid item views tint the item's background colour to this alpha.</summary>
         private const float ItemTintAlpha = 0.3019608f;
         /// <summary>Close to the loot screen's own cells at the default card size.</summary>
@@ -50,11 +54,11 @@ namespace QuickSearch.UI
         private const float MinCell = 14f;
         private const float GridGap = 6f;
         /// <summary>The game's background for an unexamined item (Color32 0, 0, 0, 100).</summary>
-        private static readonly Color UnexaminedTint = new Color(0f, 0f, 0f, 100f / 255f);
-        private static readonly Color Searching = new Color(0.80f, 0.75f, 0.56f, 1f);
-        private static readonly Color Searched = new Color(0.62f, 0.67f, 0.53f, 1f);
-        private static readonly Color Partly = new Color(0.76f, 0.68f, 0.50f, 1f);
-        private static readonly Color Bar = new Color(0.78f, 0.76f, 0.66f, 0.85f);
+        private static readonly Color UnexaminedTint = new Color { r = 0f, g = 0f, b = 0f, a = 100f / 255f };
+        private static readonly Color Searching = new Color { r = 0.80f, g = 0.75f, b = 0.56f, a = 1f };
+        private static readonly Color Searched = new Color { r = 0.62f, g = 0.67f, b = 0.53f, a = 1f };
+        private static readonly Color Partly = new Color { r = 0.76f, g = 0.68f, b = 0.50f, a = 1f };
+        private static readonly Color Bar = new Color { r = 0.78f, g = 0.76f, b = 0.66f, a = 0.85f };
 
         // ---- geometry (UI units before the scale setting) --------------------------------
         private const float Width = 304f;
@@ -164,8 +168,8 @@ namespace QuickSearch.UI
         private Image _takeAllFill;
         private float _fillShown = -1f;
         private bool _fillBright;
-        private static readonly Color TakeAllCharge = new Color(0.86f, 0.84f, 0.75f, 0.16f);
-        private static readonly Color TakeAllProgress = new Color(0.62f, 0.67f, 0.53f, 0.55f);
+        private static readonly Color TakeAllCharge = new Color { r = 0.86f, g = 0.84f, b = 0.75f, a = 0.16f };
+        private static readonly Color TakeAllProgress = new Color { r = 0.62f, g = 0.67f, b = 0.53f, a = 0.55f };
         private bool _takeAllShown;
         private bool _takeAllHover;
         private RectTransform _pointer;
@@ -177,8 +181,8 @@ namespace QuickSearch.UI
         private const float TakeAllAbove = 8f;
         private const float TakeAllBelow = 10f;
         private const float TakeAllHeight = TakeAllAbove + TakeAllBar + TakeAllBelow;
-        private static readonly Color TakeAllIdle = new Color(1f, 1f, 1f, 0.07f);
-        private static readonly Color TakeAllLit = new Color(0.86f, 0.84f, 0.75f, 0.28f);
+        private static readonly Color TakeAllIdle = new Color { r = 1f, g = 1f, b = 1f, a = 0.07f };
+        private static readonly Color TakeAllLit = new Color { r = 0.86f, g = 0.84f, b = 0.75f, a = 0.28f };
 
         public static QuickSearchPanel Create(Transform parent, TMP_FontAsset font)
         {
@@ -186,7 +190,7 @@ namespace QuickSearch.UI
             {
                 parent = FallbackCanvas();
             }
-            var root = new GameObject("QuickSearchPanel", typeof(RectTransform), typeof(CanvasGroup));
+            var root = Il2CppCompat.NewObject("QuickSearchPanel", Il2CppType.Of<RectTransform>(), Il2CppType.Of<CanvasGroup>());
             root.transform.SetParent(parent, false);
             // Its own canvas: the card moves a little every frame (it hangs in the world and floats),
             // and a nested canvas keeps that from making Unity re-batch the game's whole HUD canvas.
@@ -201,13 +205,13 @@ namespace QuickSearch.UI
 
         private static Transform FallbackCanvas()
         {
-            var go = new GameObject("QuickSearchCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+            var go = Il2CppCompat.NewObject("QuickSearchCanvas", Il2CppType.Of<RectTransform>(), Il2CppType.Of<Canvas>(), Il2CppType.Of<CanvasScaler>());
             var canvas = go.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 50;
             var scaler = go.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.referenceResolution = new Vector2 { x = 1920f, y = 1080f };
             scaler.matchWidthOrHeight = 1f;
             return go.transform;
         }
@@ -217,10 +221,10 @@ namespace QuickSearch.UI
         private void Build(TMP_FontAsset font)
         {
             _font = font;
-            _rect = (RectTransform)transform;
-            _rect.anchorMin = _rect.anchorMax = new Vector2(0.5f, 0.5f);
-            _rect.pivot = new Vector2(0f, 0.5f);
-            _rect.sizeDelta = new Vector2(Width, 120f);
+            _rect = transform.Cast<RectTransform>();
+            _rect.anchorMin = _rect.anchorMax = new Vector2 { x = 0.5f, y = 0.5f };
+            _rect.pivot = new Vector2 { x = 0f, y = 0.5f };
+            _rect.sizeDelta = new Vector2 { x = Width, y = 120f };
             _group = GetComponent<CanvasGroup>();
             _group.blocksRaycasts = false;
             _group.interactable = false;
@@ -246,69 +250,69 @@ namespace QuickSearch.UI
             TopRow(_barTrack, Pad, Pad, HeaderHeight - 5f, 1f);
             Image segment = Fill(_barTrack, "Segment", Bar);
             _barSegment = segment.rectTransform;
-            _barSegment.anchorMin = new Vector2(0f, 0f);
-            _barSegment.anchorMax = new Vector2(0f, 1f);
-            _barSegment.pivot = new Vector2(0f, 0.5f);
-            _barSegment.sizeDelta = new Vector2(56f, 0f);
+            _barSegment.anchorMin = new Vector2 { x = 0f, y = 0f };
+            _barSegment.anchorMax = new Vector2 { x = 0f, y = 1f };
+            _barSegment.pivot = new Vector2 { x = 0f, y = 0.5f };
+            _barSegment.sizeDelta = new Vector2 { x = 56f, y = 0f };
             segment.gameObject.SetActive(false);
 
-            var viewport = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D));
+            var viewport = Il2CppCompat.NewObject("Viewport", Il2CppType.Of<RectTransform>(), Il2CppType.Of<RectMask2D>());
             viewport.transform.SetParent(transform, false);
-            _viewport = (RectTransform)viewport.transform;
-            _viewport.anchorMin = new Vector2(0f, 1f);
-            _viewport.anchorMax = new Vector2(1f, 1f);
-            _viewport.pivot = new Vector2(0.5f, 1f);
-            _viewport.anchoredPosition = new Vector2(0f, -HeaderHeight);
-            _viewport.sizeDelta = new Vector2(0f, 0f);
+            _viewport = viewport.transform.Cast<RectTransform>();
+            _viewport.anchorMin = new Vector2 { x = 0f, y = 1f };
+            _viewport.anchorMax = new Vector2 { x = 1f, y = 1f };
+            _viewport.pivot = new Vector2 { x = 0.5f, y = 1f };
+            _viewport.anchoredPosition = new Vector2 { x = 0f, y = -HeaderHeight };
+            _viewport.sizeDelta = new Vector2 { x = 0f, y = 0f };
 
-            var content = new GameObject("Content", typeof(RectTransform));
+            var content = Il2CppCompat.NewRect("Content");
             content.transform.SetParent(_viewport, false);
-            _content = (RectTransform)content.transform;
-            _content.anchorMin = new Vector2(0f, 1f);
-            _content.anchorMax = new Vector2(1f, 1f);
-            _content.pivot = new Vector2(0.5f, 1f);
-            _content.sizeDelta = Vector2.zero;
+            _content = content.transform.Cast<RectTransform>();
+            _content.anchorMin = new Vector2 { x = 0f, y = 1f };
+            _content.anchorMax = new Vector2 { x = 1f, y = 1f };
+            _content.pivot = new Vector2 { x = 0.5f, y = 1f };
+            _content.sizeDelta = UMath.Vector2Zero;
 
             Image selection = Fill(_content, "Selection", SelectFill);
             _selection = selection.rectTransform;
-            _selection.anchorMin = new Vector2(0f, 1f);
-            _selection.anchorMax = new Vector2(1f, 1f);
-            _selection.pivot = new Vector2(0.5f, 1f);
-            _selection.sizeDelta = new Vector2(-2f, ItemHeight);
+            _selection.anchorMin = new Vector2 { x = 0f, y = 1f };
+            _selection.anchorMax = new Vector2 { x = 1f, y = 1f };
+            _selection.pivot = new Vector2 { x = 0.5f, y = 1f };
+            _selection.sizeDelta = new Vector2 { x = -2f, y = ItemHeight };
             Image mark = Fill(_selection, "Mark", SelectMark);
-            mark.rectTransform.anchorMin = new Vector2(0f, 0f);
-            mark.rectTransform.anchorMax = new Vector2(0f, 1f);
-            mark.rectTransform.pivot = new Vector2(0f, 0.5f);
-            mark.rectTransform.sizeDelta = new Vector2(2f, 0f);
+            mark.rectTransform.anchorMin = new Vector2 { x = 0f, y = 0f };
+            mark.rectTransform.anchorMax = new Vector2 { x = 0f, y = 1f };
+            mark.rectTransform.pivot = new Vector2 { x = 0f, y = 0.5f };
+            mark.rectTransform.sizeDelta = new Vector2 { x = 2f, y = 0f };
             selection.gameObject.SetActive(false);
 
             // Grid style selection: an outline around the item's cells, drawn over the items.
-            var frame = new GameObject("Frame", typeof(RectTransform));
+            var frame = Il2CppCompat.NewRect("Frame");
             frame.transform.SetParent(_content, false);
-            _frame = (RectTransform)frame.transform;
-            _frame.anchorMin = _frame.anchorMax = new Vector2(0f, 1f);
-            _frame.pivot = new Vector2(0f, 1f);
-            Edge(_frame, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1.5f));
-            Edge(_frame, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 1.5f));
-            Edge(_frame, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(1.5f, 0f));
-            Edge(_frame, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(1.5f, 0f));
+            _frame = frame.transform.Cast<RectTransform>();
+            _frame.anchorMin = _frame.anchorMax = new Vector2 { x = 0f, y = 1f };
+            _frame.pivot = new Vector2 { x = 0f, y = 1f };
+            Edge(_frame, new Vector2 { x = 0f, y = 1f }, new Vector2 { x = 1f, y = 1f }, new Vector2 { x = 0f, y = 1.5f });
+            Edge(_frame, new Vector2 { x = 0f, y = 0f }, new Vector2 { x = 1f, y = 0f }, new Vector2 { x = 0f, y = 1.5f });
+            Edge(_frame, new Vector2 { x = 0f, y = 0f }, new Vector2 { x = 0f, y = 1f }, new Vector2 { x = 1.5f, y = 0f });
+            Edge(_frame, new Vector2 { x = 1f, y = 0f }, new Vector2 { x = 1f, y = 1f }, new Vector2 { x = 1.5f, y = 0f });
             frame.SetActive(false);
 
             _footerRule = Fill(transform, "FooterRule", Rule);
-            _footerRule.rectTransform.anchorMin = new Vector2(0f, 0f);
-            _footerRule.rectTransform.anchorMax = new Vector2(1f, 0f);
-            _footerRule.rectTransform.pivot = new Vector2(0.5f, 0f);
-            _footerRule.rectTransform.sizeDelta = new Vector2(-2f * Pad, 1f);
-            _footerRule.rectTransform.anchoredPosition = new Vector2(0f, FooterHeight);
+            _footerRule.rectTransform.anchorMin = new Vector2 { x = 0f, y = 0f };
+            _footerRule.rectTransform.anchorMax = new Vector2 { x = 1f, y = 0f };
+            _footerRule.rectTransform.pivot = new Vector2 { x = 0.5f, y = 0f };
+            _footerRule.rectTransform.sizeDelta = new Vector2 { x = -2f * Pad, y = 1f };
+            _footerRule.rectTransform.anchoredPosition = new Vector2 { x = 0f, y = FooterHeight };
 
             _hints = Text(transform, "Hints", 9f, DimText, TextAlignmentOptions.MidlineLeft);
             _hints.lineSpacing = 12f;
             _hints.richText = true;
-            _hints.rectTransform.anchorMin = new Vector2(0f, 0f);
-            _hints.rectTransform.anchorMax = new Vector2(1f, 0f);
-            _hints.rectTransform.pivot = new Vector2(0.5f, 0f);
-            _hints.rectTransform.sizeDelta = new Vector2(-2f * Pad, FooterHeight - 2f * HintsPad);
-            _hints.rectTransform.anchoredPosition = new Vector2(0f, HintsPad);
+            _hints.rectTransform.anchorMin = new Vector2 { x = 0f, y = 0f };
+            _hints.rectTransform.anchorMax = new Vector2 { x = 1f, y = 0f };
+            _hints.rectTransform.pivot = new Vector2 { x = 0.5f, y = 0f };
+            _hints.rectTransform.sizeDelta = new Vector2 { x = -2f * Pad, y = FooterHeight - 2f * HintsPad };
+            _hints.rectTransform.anchoredPosition = new Vector2 { x = 0f, y = HintsPad };
             _hints.enableWordWrapping = true;
             _hints.alignment = TextAlignmentOptions.Center;
             _hints.overflowMode = TextOverflowModes.Truncate;
@@ -316,18 +320,18 @@ namespace QuickSearch.UI
             // TAKE ALL: a quiet bar above the hints, pressed with the pointer (or by holding interact).
             _takeAllBack = Fill(transform, "TakeAll", TakeAllIdle);
             RectTransform take = _takeAllBack.rectTransform;
-            take.anchorMin = new Vector2(0f, 0f);
-            take.anchorMax = new Vector2(1f, 0f);
-            take.pivot = new Vector2(0.5f, 0f);
-            take.sizeDelta = new Vector2(-2f * Pad, TakeAllBar);
+            take.anchorMin = new Vector2 { x = 0f, y = 0f };
+            take.anchorMax = new Vector2 { x = 1f, y = 0f };
+            take.pivot = new Vector2 { x = 0.5f, y = 0f };
+            take.sizeDelta = new Vector2 { x = -2f * Pad, y = TakeAllBar };
             // The bar fills: dimly while interact is held towards take all, brightly as items are taken.
             _takeAllFill = Fill(take, "Fill", TakeAllCharge);
             RectTransform fill = _takeAllFill.rectTransform;
-            fill.anchorMin = new Vector2(0f, 0f);
-            fill.anchorMax = new Vector2(0f, 1f);
-            fill.pivot = new Vector2(0f, 0.5f);
-            fill.offsetMin = Vector2.zero;
-            fill.offsetMax = Vector2.zero;
+            fill.anchorMin = new Vector2 { x = 0f, y = 0f };
+            fill.anchorMax = new Vector2 { x = 0f, y = 1f };
+            fill.pivot = new Vector2 { x = 0f, y = 0.5f };
+            fill.offsetMin = UMath.Vector2Zero;
+            fill.offsetMax = UMath.Vector2Zero;
             _takeAllText = Text(take, "Label", 9.5f, TitleColor, TextAlignmentOptions.Center);
             _takeAllText.characterSpacing = 2f;
             _takeAllText.fontStyle = FontStyles.Bold;
@@ -337,11 +341,11 @@ namespace QuickSearch.UI
             // The mouse pointer: a small light diamond, drawn over everything on the card.
             Image pointer = Fill(transform, "Pointer", FrameColor);
             _pointer = pointer.rectTransform;
-            _pointer.anchorMin = _pointer.anchorMax = new Vector2(0f, 0.5f);
-            _pointer.pivot = new Vector2(0.5f, 0.5f);
-            _pointer.sizeDelta = new Vector2(7f, 7f);
+            _pointer.anchorMin = _pointer.anchorMax = new Vector2 { x = 0f, y = 0.5f };
+            _pointer.pivot = new Vector2 { x = 0.5f, y = 0.5f };
+            _pointer.sizeDelta = new Vector2 { x = 7f, y = 7f };
             _pointer.localRotation = Quaternion.Euler(0f, 0f, 45f);
-            Image pointerCore = Fill(_pointer, "Core", new Color(0f, 0f, 0f, 0.8f));
+            Image pointerCore = Fill(_pointer, "Core", new Color { r = 0f, g = 0f, b = 0f, a = 0.8f });
             Stretch(pointerCore.rectTransform, 2f, 2f, 2f, 2f);
             pointer.gameObject.SetActive(false);
         }
@@ -352,14 +356,14 @@ namespace QuickSearch.UI
             RectTransform rect = edge.rectTransform;
             rect.anchorMin = min;
             rect.anchorMax = max;
-            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2 { x = 0.5f, y = 0.5f };
             rect.sizeDelta = size;
-            rect.anchoredPosition = Vector2.zero;
+            rect.anchoredPosition = UMath.Vector2Zero;
         }
 
         private static Image Fill(Transform parent, string name, Color color)
         {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            var go = Il2CppCompat.NewObject(name, Il2CppType.Of<RectTransform>(), Il2CppType.Of<Image>());
             go.transform.SetParent(parent, false);
             var image = go.GetComponent<Image>();
             image.color = color;
@@ -369,7 +373,7 @@ namespace QuickSearch.UI
 
         private TextMeshProUGUI Text(Transform parent, string name, float size, Color color, TextAlignmentOptions alignment)
         {
-            var go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
+            var go = Il2CppCompat.NewObject(name, Il2CppType.Of<RectTransform>(), Il2CppType.Of<TextMeshProUGUI>());
             go.transform.SetParent(parent, false);
             var text = go.GetComponent<TextMeshProUGUI>();
             if (_font != null)
@@ -393,20 +397,20 @@ namespace QuickSearch.UI
 
         private static void Stretch(RectTransform rect, float left, float right, float top, float bottom)
         {
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = new Vector2(left, bottom);
-            rect.offsetMax = new Vector2(-right, -top);
+            rect.anchorMin = UMath.Vector2Zero;
+            rect.anchorMax = UMath.Vector2One;
+            rect.offsetMin = new Vector2 { x = left, y = bottom };
+            rect.offsetMax = new Vector2 { x = -right, y = -top };
         }
 
         /// <summary>A strip across the top area: inset from the left and right, at a depth from the top.</summary>
         private static void TopRow(RectTransform rect, float left, float right, float top, float height)
         {
-            rect.anchorMin = new Vector2(0f, 1f);
-            rect.anchorMax = new Vector2(1f, 1f);
-            rect.pivot = new Vector2(0f, 1f);
-            rect.offsetMin = new Vector2(left, -top - height);
-            rect.offsetMax = new Vector2(-right, -top);
+            rect.anchorMin = new Vector2 { x = 0f, y = 1f };
+            rect.anchorMax = new Vector2 { x = 1f, y = 1f };
+            rect.pivot = new Vector2 { x = 0f, y = 1f };
+            rect.offsetMin = new Vector2 { x = left, y = -top - height };
+            rect.offsetMax = new Vector2 { x = -right, y = -top };
         }
 
         private RowView NewRow()
@@ -419,24 +423,24 @@ namespace QuickSearch.UI
             }
 
             var row = new RowView();
-            row.Root = new GameObject("Row", typeof(RectTransform), typeof(CanvasGroup));
+            row.Root = Il2CppCompat.NewObject("Row", Il2CppType.Of<RectTransform>(), Il2CppType.Of<CanvasGroup>());
             row.Root.transform.SetParent(_content, false);
-            row.Rect = (RectTransform)row.Root.transform;
-            row.Rect.anchorMin = new Vector2(0f, 1f);
-            row.Rect.anchorMax = new Vector2(1f, 1f);
-            row.Rect.pivot = new Vector2(0.5f, 1f);
+            row.Rect = row.Root.transform.Cast<RectTransform>();
+            row.Rect.anchorMin = new Vector2 { x = 0f, y = 1f };
+            row.Rect.anchorMax = new Vector2 { x = 1f, y = 1f };
+            row.Rect.pivot = new Vector2 { x = 0.5f, y = 1f };
             row.Group = row.Root.GetComponent<CanvasGroup>();
             row.Group.blocksRaycasts = false;
             row.Group.interactable = false;
 
             row.IconBack = Fill(row.Root.transform, "IconBack", IconBack);
             RectTransform back = row.IconBack.rectTransform;
-            back.anchorMin = back.anchorMax = new Vector2(0f, 0.5f);
-            back.pivot = new Vector2(0f, 0.5f);
-            back.sizeDelta = new Vector2(IconWidth, IconHeight);
-            back.anchoredPosition = new Vector2(Pad, 0f);
+            back.anchorMin = back.anchorMax = new Vector2 { x = 0f, y = 0.5f };
+            back.pivot = new Vector2 { x = 0f, y = 0.5f };
+            back.sizeDelta = new Vector2 { x = IconWidth, y = IconHeight };
+            back.anchoredPosition = new Vector2 { x = Pad, y = 0f };
 
-            row.Icon = Fill(row.IconBack.transform, "Icon", Color.white);
+            row.Icon = Fill(row.IconBack.transform, "Icon", UMath.ColorWhite);
             row.Icon.preserveAspect = true;
             Stretch(row.Icon.rectTransform, 2f, 2f, 1f, 1f);
 
@@ -445,11 +449,11 @@ namespace QuickSearch.UI
 
             row.Underline = Fill(row.Root.transform, "Rule", Rule);
             RectTransform rule = row.Underline.rectTransform;
-            rule.anchorMin = new Vector2(0f, 0f);
-            rule.anchorMax = new Vector2(1f, 0f);
-            rule.pivot = new Vector2(0.5f, 0f);
-            rule.sizeDelta = new Vector2(-2f * Pad, 1f);
-            rule.anchoredPosition = Vector2.zero;
+            rule.anchorMin = new Vector2 { x = 0f, y = 0f };
+            rule.anchorMax = new Vector2 { x = 1f, y = 0f };
+            rule.pivot = new Vector2 { x = 0.5f, y = 0f };
+            rule.sizeDelta = new Vector2 { x = -2f * Pad, y = 1f };
+            rule.anchoredPosition = UMath.Vector2Zero;
             return row;
         }
 
@@ -563,17 +567,17 @@ namespace QuickSearch.UI
             int widest = 0;
             int headings = 0;
             int hosts = 0;
-            Vector2 hostMax = Vector2.zero;
+            Vector2 hostMax = UMath.Vector2Zero;
             foreach (PanelRow model in rows)
             {
                 if (model.Kind == PanelRow.RowKind.Host)
                 {
                     hosts++;
-                    hostMax = Vector2.Max(hostMax, model.HostSize);
+                    hostMax = UMath.Max(hostMax, model.HostSize);
                 }
                 if (model.Kind == PanelRow.RowKind.Grid)
                 {
-                    widest = Mathf.Max(widest, model.GridWidth);
+                    widest = UMath.Max(widest, model.GridWidth);
                 }
                 else if (model.Kind == PanelRow.RowKind.Heading)
                 {
@@ -584,17 +588,18 @@ namespace QuickSearch.UI
             // tile, its label above its grid, laid side by side and wrapping, like the furniture.
             _tileMode = headings > 1 && (widest > 0 || hosts > 0);
             // The game's views are drawn at their own size, scaled down to fit the card (never up).
+            // In a group, small enough that cells match the Grid style's tiles and drawers sit side by side.
             _hostScale = 1f;
             if (hosts > 0 && hostMax.x > 1f)
             {
-                _hostScale = Mathf.Min(1f, (Width - 2f * Pad) / hostMax.x);
+                _hostScale = UMath.Min(_tileMode ? TileMaxCell / GameCell : 1f, (Width - 2f * Pad) / hostMax.x);
                 if (hosts == 1 && hostMax.y > 1f)
                 {
-                    _hostScale = Mathf.Min(_hostScale, MaxHostHeight / hostMax.y);
+                    _hostScale = UMath.Min(_hostScale, MaxHostHeight / hostMax.y);
                 }
             }
             float maxCell = _tileMode ? TileMaxCell : MaxCell;
-            _cell = widest > 0 ? Mathf.Clamp(Mathf.Floor((Width - 2f * Pad) / widest), MinCell, maxCell) : 0f;
+            _cell = widest > 0 ? UMath.Clamp(UMath.Floor((Width - 2f * Pad) / widest), MinCell, maxCell) : 0f;
             if (_tileMode)
             {
                 PlanTiles(rows);
@@ -634,7 +639,7 @@ namespace QuickSearch.UI
                     row.Height = TileHeading;
                     row.TargetY = _tileY[tile];
                     tileGridY = _tileY[tile] + TileHeading + 3f;
-                    tilesBottom = Mathf.Max(tilesBottom, _tileY[tile] + _tileH[tile]);
+                    tilesBottom = UMath.Max(tilesBottom, _tileY[tile] + _tileH[tile]);
                     placed = true;
                 }
                 else if (model.Kind == PanelRow.RowKind.Host)
@@ -644,18 +649,18 @@ namespace QuickSearch.UI
                     float hh = model.HostSize.y * _hostScale;
                     if (_tileMode && tile >= 0)
                     {
-                        row.X = _tileX[tile] + Mathf.Round((_tileW[tile] - hw) * 0.5f);
+                        row.X = _tileX[tile] + UMath.Round((_tileW[tile] - hw) * 0.5f);
                         row.TargetY = tileGridY;
                         tileGridY += hh + GridGap;
                     }
                     else
                     {
-                        row.X = Mathf.Round((Width - hw) * 0.5f);
+                        row.X = UMath.Round((Width - hw) * 0.5f);
                         row.TargetY = y + 2f;
                         y = row.TargetY + hh + GridGap;
                     }
-                    row.Width = Mathf.Max(1f, hw);
-                    row.Height = Mathf.Max(1f, hh);
+                    row.Width = UMath.Max(1f, hw);
+                    row.Height = UMath.Max(1f, hh);
                     placed = true;
                 }
                 else if (model.Kind == PanelRow.RowKind.Grid)
@@ -663,13 +668,13 @@ namespace QuickSearch.UI
                     inGrid = true;
                     if (_tileMode && tile >= 0)
                     {
-                        gridLeft = _tileX[tile] + Mathf.Round((_tileW[tile] - model.GridWidth * _cell) * 0.5f);
+                        gridLeft = _tileX[tile] + UMath.Round((_tileW[tile] - model.GridWidth * _cell) * 0.5f);
                         gridTop = tileGridY;
                         tileGridY += model.GridHeight * _cell + GridGap;
                     }
                     else
                     {
-                        gridLeft = Mathf.Round((Width - model.GridWidth * _cell) * 0.5f);
+                        gridLeft = UMath.Round((Width - model.GridWidth * _cell) * 0.5f);
                         gridTop = y + 2f;
                         y = gridTop + model.GridHeight * _cell + GridGap;
                     }
@@ -684,8 +689,8 @@ namespace QuickSearch.UI
                     int w = model.Rotated ? model.Cells.Y : model.Cells.X;
                     int h = model.Rotated ? model.Cells.X : model.Cells.Y;
                     row.X = gridLeft + model.X * _cell;
-                    row.Width = Mathf.Max(1, w) * _cell;
-                    row.Height = Mathf.Max(1, h) * _cell;
+                    row.Width = UMath.Max(1, w) * _cell;
+                    row.Height = UMath.Max(1, h) * _cell;
                     row.TargetY = gridTop + model.Y * _cell;
                     placed = true;
                 }
@@ -706,7 +711,7 @@ namespace QuickSearch.UI
                     if (_tileMode)
                     {
                         // A line after the tiles ("Nothing found"): below all of them.
-                        y = Mathf.Max(y, tilesBottom + 4f);
+                        y = UMath.Max(y, tilesBottom + 4f);
                     }
                     row.TargetY = y;
                     y += row.Height;
@@ -721,7 +726,7 @@ namespace QuickSearch.UI
             }
             if (_tileMode)
             {
-                y = Mathf.Max(y, tilesBottom);
+                y = UMath.Max(y, tilesBottom);
             }
             _contentHeight = y + 4f;
 
@@ -755,10 +760,10 @@ namespace QuickSearch.UI
             }
 
             int maxRows = Settings.MaxRows.Value;
-            _viewportHeight = Mathf.Min(_contentHeight, maxRows * ItemHeight + 8f);
+            _viewportHeight = UMath.Min(_contentHeight, maxRows * ItemHeight + 8f);
             float footer = string.IsNullOrEmpty(_hints.text) || !_hints.gameObject.activeSelf ? 0f : FooterHeight;
-            _viewport.sizeDelta = new Vector2(0f, _viewportHeight);
-            _rect.sizeDelta = new Vector2(Width, HeaderHeight + _viewportHeight + TakeAllSpace + footer + 2f);
+            _viewport.sizeDelta = new Vector2 { x = 0f, y = _viewportHeight };
+            _rect.sizeDelta = new Vector2 { x = Width, y = HeaderHeight + _viewportHeight + TakeAllSpace + footer + 2f };
             LayoutTakeAll(footer);
 
             SetSelection(selectedIndex);
@@ -776,6 +781,8 @@ namespace QuickSearch.UI
 
         // ---- group tiles (grid style, more than one container) ----------------------------
         private const float TileMaxCell = 40f;
+        /// <summary>The game's grid cell, in its own units (63 per cell including the border).</summary>
+        private const float GameCell = 63f;
         private const float TileHeading = 16f;
         private const float TileGapX = 16f;
         private const float TileGapY = 12f;
@@ -823,18 +830,18 @@ namespace QuickSearch.UI
                 {
                     if (rows[j].Kind == PanelRow.RowKind.Grid)
                     {
-                        w = Mathf.Max(w, rows[j].GridWidth * _cell);
+                        w = UMath.Max(w, rows[j].GridWidth * _cell);
                         h += rows[j].GridHeight * _cell + (grids > 0 ? GridGap : 0f);
                         grids++;
                     }
                     else if (rows[j].Kind == PanelRow.RowKind.Host)
                     {
-                        w = Mathf.Max(w, rows[j].HostSize.x * _hostScale);
+                        w = UMath.Max(w, rows[j].HostSize.x * _hostScale);
                         h += rows[j].HostSize.y * _hostScale + (grids > 0 ? GridGap : 0f);
                         grids++;
                     }
                 }
-                _tileW.Add(Mathf.Max(w, 3f * _cell));
+                _tileW.Add(UMath.Max(w, 3f * _cell));
                 _tileH.Add(h);
                 _tileX.Add(0f);
                 _tileY.Add(0f);
@@ -851,10 +858,10 @@ namespace QuickSearch.UI
                 while (end < _tileW.Count && lineWidth + TileGapX + _tileW[end] <= usable)
                 {
                     lineWidth += TileGapX + _tileW[end];
-                    lineHeight = Mathf.Max(lineHeight, _tileH[end]);
+                    lineHeight = UMath.Max(lineHeight, _tileH[end]);
                     end++;
                 }
-                float x = Pad + Mathf.Round((usable - lineWidth) * 0.5f);
+                float x = Pad + UMath.Round((usable - lineWidth) * 0.5f);
                 for (int k = start; k < end; k++)
                 {
                     _tileX[k] = x;
@@ -892,8 +899,8 @@ namespace QuickSearch.UI
             if (framed)
             {
                 // In a grid: an outline around the item's cells, on top of the items.
-                _frame.sizeDelta = new Vector2(row.Width, row.Height);
-                _frame.anchoredPosition = new Vector2(_selectionX, -_selectionY);
+                _frame.sizeDelta = new Vector2 { x = row.Width, y = row.Height };
+                _frame.anchoredPosition = new Vector2 { x = _selectionX, y = -_selectionY };
                 _frame.SetAsLastSibling();
             }
             else
@@ -916,7 +923,7 @@ namespace QuickSearch.UI
             {
                 _targetScroll = bottom - _viewportHeight + 4f;
             }
-            _targetScroll = Mathf.Clamp(_targetScroll, 0f, Mathf.Max(0f, _contentHeight - _viewportHeight));
+            _targetScroll = UMath.Clamp(_targetScroll, 0f, UMath.Max(0f, _contentHeight - _viewportHeight));
             if (!Settings.Transitions.Value)
             {
                 _scroll = _targetScroll;
@@ -939,7 +946,7 @@ namespace QuickSearch.UI
             _takeAllShown = visible;
             _takeAllBack.gameObject.SetActive(visible);
             float footer = string.IsNullOrEmpty(_hints.text) || !_hints.gameObject.activeSelf ? 0f : FooterHeight;
-            _rect.sizeDelta = new Vector2(Width, HeaderHeight + _viewportHeight + TakeAllSpace + footer + 2f);
+            _rect.sizeDelta = new Vector2 { x = Width, y = HeaderHeight + _viewportHeight + TakeAllSpace + footer + 2f };
             LayoutTakeAll(footer);
         }
 
@@ -950,21 +957,21 @@ namespace QuickSearch.UI
         public void SetTakeAllFill(float charge, float progress)
         {
             bool bright = progress > 0f;
-            float amount = Mathf.Clamp01(bright ? progress : charge);
-            if (Mathf.Abs(amount - _fillShown) < 0.002f && bright == _fillBright)
+            float amount = UMath.Clamp01(bright ? progress : charge);
+            if (UMath.Abs(amount - _fillShown) < 0.002f && bright == _fillBright)
             {
                 return;
             }
             _fillShown = amount;
             _fillBright = bright;
             _takeAllFill.color = bright ? TakeAllProgress : TakeAllCharge;
-            _takeAllFill.rectTransform.anchorMax = new Vector2(amount, 1f);
+            _takeAllFill.rectTransform.anchorMax = new Vector2 { x = amount, y = 1f };
             _takeAllFill.enabled = amount > 0.001f;
         }
 
         private void LayoutTakeAll(float footer)
         {
-            _takeAllBack.rectTransform.anchoredPosition = new Vector2(0f, footer + TakeAllBelow);
+            _takeAllBack.rectTransform.anchoredPosition = new Vector2 { x = 0f, y = footer + TakeAllBelow };
         }
 
         /// <summary>The game's own cursor is up over the card (see the ShouldLockCursor hook); nothing is drawn here.</summary>
@@ -980,7 +987,7 @@ namespace QuickSearch.UI
         private bool CursorOnCard(out Vector2 local)
         {
             Camera uiCamera = _rootCanvas != null && _rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? _rootCanvas.worldCamera : null;
-            return RectTransformUtility.ScreenPointToLocalPointInRectangle(_rect, Input.mousePosition, uiCamera, out local);
+            return RectTransformUtility.ScreenPointToLocalPointInRectangle(_rect, UMath.ToVector2(Input.mousePosition), uiCamera, out local);
         }
 
         /// <summary>The row index under the pointer (an item, in a grid or the list), or -1; and whether it is on TAKE ALL.</summary>
@@ -1083,8 +1090,8 @@ namespace QuickSearch.UI
         private Image _ghostIcon;
         private Vector2 _grab;
         private Image _drop;
-        private static readonly Color DropOk = new Color(0.45f, 0.75f, 0.35f, 0.35f);
-        private static readonly Color DropBad = new Color(0.80f, 0.25f, 0.20f, 0.35f);
+        private static readonly Color DropOk = new Color { r = 0.45f, g = 0.75f, b = 0.35f, a = 0.35f };
+        private static readonly Color DropBad = new Color { r = 0.80f, g = 0.25f, b = 0.20f, a = 0.35f };
 
         /// <summary>The grid row and cell under the cursor (cells from the grid's top left), or -1.</summary>
         public int GridUnderCursor(out int cellX, out int cellY)
@@ -1106,8 +1113,8 @@ namespace QuickSearch.UI
                 RowView row = _order[i];
                 if (row.Kind == PanelRow.RowKind.Grid && local.x >= row.X && local.x < row.X + row.Width && y >= row.Y && y < row.Y + row.Height)
                 {
-                    cellX = Mathf.FloorToInt((local.x - row.X) / _cell);
-                    cellY = Mathf.FloorToInt((y - row.Y) / _cell);
+                    cellX = UMath.FloorToInt((local.x - row.X) / _cell);
+                    cellY = UMath.FloorToInt((y - row.Y) / _cell);
                     return i;
                 }
             }
@@ -1124,8 +1131,8 @@ namespace QuickSearch.UI
             }
             RowView row = _order[itemRow];
             float y = _rect.sizeDelta.y * 0.5f - local.y - HeaderHeight + _scroll;
-            cellX = Mathf.Clamp(Mathf.FloorToInt((local.x - row.X) / _cell), 0, Mathf.Max(0, Mathf.RoundToInt(row.Width / _cell) - 1));
-            cellY = Mathf.Clamp(Mathf.FloorToInt((y - row.Y) / _cell), 0, Mathf.Max(0, Mathf.RoundToInt(row.Height / _cell) - 1));
+            cellX = UMath.Clamp(UMath.FloorToInt((local.x - row.X) / _cell), 0, UMath.Max(0, UMath.RoundToInt(row.Width / _cell) - 1));
+            cellY = UMath.Clamp(UMath.FloorToInt((y - row.Y) / _cell), 0, UMath.Max(0, UMath.RoundToInt(row.Height / _cell) - 1));
         }
 
         /// <summary>Picks the item up: a copy of its cells and icon follows the cursor, the item itself dims.</summary>
@@ -1138,17 +1145,17 @@ namespace QuickSearch.UI
             RowView row = _order[itemRow];
             if (_ghost == null)
             {
-                var go = new GameObject("Dragged", typeof(RectTransform));
+                var go = Il2CppCompat.NewRect("Dragged");
                 go.transform.SetParent(transform, false);
-                _ghost = (RectTransform)go.transform;
-                _ghost.anchorMin = _ghost.anchorMax = new Vector2(0f, 0.5f);
-                _ghost.pivot = new Vector2(0f, 1f);
+                _ghost = go.transform.Cast<RectTransform>();
+                _ghost.anchorMin = _ghost.anchorMax = new Vector2 { x = 0f, y = 0.5f };
+                _ghost.pivot = new Vector2 { x = 0f, y = 1f };
                 _ghostBack = Fill(_ghost, "Back", IconBack);
                 Stretch(_ghostBack.rectTransform, 0f, 0f, 0f, 0f);
-                _ghostIcon = Fill(_ghost, "Icon", Color.white);
+                _ghostIcon = Fill(_ghost, "Icon", UMath.ColorWhite);
                 _ghostIcon.preserveAspect = true;
             }
-            _ghost.sizeDelta = new Vector2(row.Width, row.Height);
+            _ghost.sizeDelta = new Vector2 { x = row.Width, y = row.Height };
             _ghostBack.color = row.IconBack.color;
             _ghostIcon.sprite = row.Icon.sprite;
             _ghostIcon.enabled = row.Icon.sprite != null;
@@ -1162,8 +1169,8 @@ namespace QuickSearch.UI
             to.offsetMin = from.offsetMin;
             to.offsetMax = from.offsetMax;
             to.localRotation = from.localRotation;
-            Vector2 topLeft = ContentToLocal(new Vector2(row.X, row.Y));
-            _grab = local - topLeft;
+            Vector2 topLeft = ContentToLocal(new Vector2 { x = row.X, y = row.Y });
+            _grab = UMath.Sub(local, topLeft);
             _ghost.anchoredPosition = topLeft;
             _ghost.gameObject.SetActive(true);
             _ghost.SetAsLastSibling();
@@ -1178,7 +1185,7 @@ namespace QuickSearch.UI
         {
             if (_ghost != null && _ghost.gameObject.activeSelf && CursorOnCard(out Vector2 local))
             {
-                _ghost.anchoredPosition = local - _grab;
+                _ghost.anchoredPosition = UMath.Sub(local, _grab);
             }
         }
 
@@ -1209,20 +1216,20 @@ namespace QuickSearch.UI
             {
                 _drop = Fill(_content, "Drop", DropOk);
                 RectTransform r = _drop.rectTransform;
-                r.anchorMin = r.anchorMax = new Vector2(0f, 1f);
-                r.pivot = new Vector2(0f, 1f);
+                r.anchorMin = r.anchorMax = new Vector2 { x = 0f, y = 1f };
+                r.pivot = new Vector2 { x = 0f, y = 1f };
             }
             RowView row = _order[rowIndex];
             RectTransform rect = _drop.rectTransform;
             if (row.Kind == PanelRow.RowKind.Grid)
             {
-                rect.anchoredPosition = new Vector2(row.X + cellX * _cell, -(row.Y + cellY * _cell));
-                rect.sizeDelta = new Vector2(width * _cell, height * _cell);
+                rect.anchoredPosition = new Vector2 { x = row.X + cellX * _cell, y = -(row.Y + cellY * _cell) };
+                rect.sizeDelta = new Vector2 { x = width * _cell, y = height * _cell };
             }
             else
             {
-                rect.anchoredPosition = new Vector2(row.X, -row.Y);
-                rect.sizeDelta = new Vector2(row.Width, row.Height);
+                rect.anchoredPosition = new Vector2 { x = row.X, y = -row.Y };
+                rect.sizeDelta = new Vector2 { x = row.Width, y = row.Height };
             }
             _drop.color = ok ? DropOk : DropBad;
             _drop.gameObject.SetActive(true);
@@ -1251,13 +1258,13 @@ namespace QuickSearch.UI
         private Vector2 ContentToLocal(Vector2 content)
         {
             float half = _rect.sizeDelta.y * 0.5f;
-            return new Vector2(content.x, half - HeaderHeight - (content.y - _scroll));
+            return new Vector2 { x = content.x, y = half - HeaderHeight - (content.y - _scroll) };
         }
 
         // ---- loot screen style: the highlight drawn over the game's item view ----------------
         private RectTransform _lootTarget;
         private bool _lootTargetSet;
-        private readonly Vector3[] _corners = new Vector3[4];
+        private readonly Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector3> _corners = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector3>(4); // IL2CPP array: filled in place
 
         /// <summary>Outline the game's view of the selected item (null: no outline).</summary>
         public void SetLootTarget(RectTransform target)
@@ -1288,14 +1295,51 @@ namespace QuickSearch.UI
             Vector3 topLeft = _content.InverseTransformPoint(_corners[1]);
             Vector3 bottomRight = _content.InverseTransformPoint(_corners[3]);
             // The content's pivot is its top middle; the frame is anchored at its top left.
-            _frame.anchoredPosition = new Vector2(topLeft.x + _content.rect.width * 0.5f, topLeft.y);
-            _frame.sizeDelta = new Vector2(bottomRight.x - topLeft.x, topLeft.y - bottomRight.y);
+            _frame.anchoredPosition = new Vector2 { x = topLeft.x + UMath.Width(_content.rect) * 0.5f, y = topLeft.y };
+            _frame.sizeDelta = new Vector2 { x = bottomRight.x - topLeft.x, y = topLeft.y - bottomRight.y };
             if (!_frame.gameObject.activeSelf)
             {
                 _frame.gameObject.SetActive(true);
             }
             _frame.SetAsLastSibling();
         }
+        /// <summary>Diagnostics: what the card's own click-checker sees at a screen point.</summary>
+        public string DescribeClick(Vector2 position)
+        {
+            var text = new System.Text.StringBuilder();
+            Canvas own = GetComponent<Canvas>();
+            GraphicRaycaster raycaster = GetComponent<GraphicRaycaster>();
+            text.Append("card canvas ").Append(own != null ? own.renderMode.ToString() : "none")
+                .Append(", camera ").Append(own != null && own.worldCamera != null ? own.worldCamera.name : "none")
+                .Append("; root ").Append(_rootCanvas != null ? _rootCanvas.name + " " + _rootCanvas.renderMode + " camera " + (_rootCanvas.worldCamera != null ? _rootCanvas.worldCamera.name : "none") : "unknown")
+                .Append("; group alpha ").Append(_group.alpha.ToString("F2")).Append(" blocks ").Append(_group.blocksRaycasts)
+                .Append(" ignoresParents ").Append(_group.ignoreParentGroups)
+                .Append("; raycaster ").Append(raycaster != null && raycaster.isActiveAndEnabled ? "on" : "OFF");
+            if (raycaster != null && UnityEngine.EventSystems.EventSystem.current != null)
+            {
+                var data = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current) { position = position };
+                var hits = new Il2CppSystem.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
+                raycaster.Raycast(data, hits);
+                text.Append(", card hits ").Append(hits.Count);
+                for (int i = 0; i < hits.Count && i < 4; i++)
+                {
+                    text.Append(' ').Append(hits[i].gameObject.name);
+                }
+            }
+            int blocked = 0;
+            foreach (CanvasGroup group in GetComponentsInChildren<CanvasGroup>(false))
+            {
+                if (group != _group && (!group.blocksRaycasts || !group.interactable))
+                {
+                    if (blocked++ < 4)
+                    {
+                        text.Append("; group ").Append(group.name).Append(" blocks ").Append(group.blocksRaycasts).Append(" interactable ").Append(group.interactable);
+                    }
+                }
+            }
+            return text.ToString();
+        }
+
         /// <summary>The card's rectangle in screen pixels (for keeping the cursor on it).</summary>
         public bool TryGetScreenRect(out Rect screen)
         {
@@ -1308,12 +1352,12 @@ namespace QuickSearch.UI
             Camera uiCamera = _rootCanvas != null && _rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? _rootCanvas.worldCamera : null;
             Vector2 a = RectTransformUtility.WorldToScreenPoint(uiCamera, _corners[0]);
             Vector2 b = RectTransformUtility.WorldToScreenPoint(uiCamera, _corners[2]);
-            float xMin = Mathf.Clamp(Mathf.Min(a.x, b.x), 0f, Screen.width);
-            float xMax = Mathf.Clamp(Mathf.Max(a.x, b.x), 0f, Screen.width);
-            float yMin = Mathf.Clamp(Mathf.Min(a.y, b.y), 0f, Screen.height);
-            float yMax = Mathf.Clamp(Mathf.Max(a.y, b.y), 0f, Screen.height);
-            screen = Rect.MinMaxRect(xMin, yMin, xMax, yMax);
-            return screen.width > 8f && screen.height > 8f;
+            float xMin = UMath.Clamp(UMath.Min(a.x, b.x), 0f, Screen.width);
+            float xMax = UMath.Clamp(UMath.Max(a.x, b.x), 0f, Screen.width);
+            float yMin = UMath.Clamp(UMath.Min(a.y, b.y), 0f, Screen.height);
+            float yMax = UMath.Clamp(UMath.Max(a.y, b.y), 0f, Screen.height);
+            screen = UMath.MinMaxRect(xMin, yMin, xMax, yMax);
+            return UMath.Width(screen) > 8f && UMath.Height(screen) > 8f;
         }
         /// <summary>Host rows clip the game's view to the part shown; other rows don't clip.</summary>
         private static void Clip(RowView row, bool on)
@@ -1330,14 +1374,25 @@ namespace QuickSearch.UI
             mask.enabled = on;
         }
 
+        /// <summary>
+        /// A row's own group refuses the mouse for everything inside it. The row holding the game's view must
+        /// not, or no click ever reaches the items (whether the card takes clicks at all is
+        /// <see cref="SetInteractive"/>'s).
+        /// </summary>
+        private static void TakesClicks(RowView row, bool on)
+        {
+            row.Group.blocksRaycasts = on;
+            row.Group.interactable = on;
+        }
+
         /// <summary>Puts a pooled row back to the list layout before it is drawn as anything.</summary>
         private static void ResetLayout(RowView row)
         {
             ResetIconBack(row);
             RectTransform icon = row.Icon.rectTransform;
             Stretch(icon, 2f, 2f, 1f, 1f);
-            icon.localRotation = Quaternion.identity;
-            row.Icon.color = Color.white;
+            icon.localRotation = UMath.QuaternionIdentity;
+            row.Icon.color = UMath.ColorWhite;
             if (row.GridBack != null)
             {
                 row.GridBack.gameObject.SetActive(false);
@@ -1346,7 +1401,8 @@ namespace QuickSearch.UI
             {
                 row.Unsearched.SetActive(false);
             }
-            row.Underline.rectTransform.sizeDelta = new Vector2(-2f * Pad, 1f);
+            TakesClicks(row, false);
+            row.Underline.rectTransform.sizeDelta = new Vector2 { x = -2f * Pad, y = 1f };
             Clip(row, false);
             row.Left.gameObject.SetActive(true);
             row.Left.alignment = TextAlignmentOptions.MidlineLeft;
@@ -1383,7 +1439,7 @@ namespace QuickSearch.UI
                     // show of it either.
                     row.IconBack.gameObject.SetActive(true);
                     // The game's own unsearched look when it can be had, else a plain grey block.
-                    row.IconBack.color = ShowUnsearched(row) ? Color.clear : UnknownBlock;
+                    row.IconBack.color = ShowUnsearched(row) ? UMath.ColorClear : UnknownBlock;
                     if (placeInGrid)
                     {
                         FillCells(row.IconBack.rectTransform);
@@ -1392,7 +1448,7 @@ namespace QuickSearch.UI
                     {
                         Vector2 block = BlockSize(model.Cells);
                         row.IconBack.rectTransform.sizeDelta = block;
-                        row.IconBack.rectTransform.anchoredPosition = new Vector2(Pad + (IconWidth - block.x) * 0.5f, 0f);
+                        row.IconBack.rectTransform.anchoredPosition = new Vector2 { x = Pad + (IconWidth - block.x) * 0.5f, y = 0f };
                     }
                     row.Left.text = string.Empty;
                     row.Right.text = string.Empty;
@@ -1404,7 +1460,7 @@ namespace QuickSearch.UI
                     if (revealed && Settings.Transitions.Value)
                     {
                         // Found: the grey block gives way to the item, which fades up in place.
-                        row.Alpha = Mathf.Min(row.Alpha, RevealFrom);
+                        row.Alpha = UMath.Min(row.Alpha, RevealFrom);
                         _moving = true;
                     }
                     if (placeInGrid)
@@ -1458,14 +1514,15 @@ namespace QuickSearch.UI
                         {
                             model.Host.SetParent(row.Root.transform, false);
                         }
-                        model.Host.anchorMin = model.Host.anchorMax = new Vector2(0f, 1f);
-                        model.Host.pivot = new Vector2(0f, 1f);
+                        model.Host.anchorMin = model.Host.anchorMax = new Vector2 { x = 0f, y = 1f };
+                        model.Host.pivot = new Vector2 { x = 0f, y = 1f };
                         // Only the grids show: the view is shifted so they start at the row's corner,
                         // and the row clips everything outside them.
-                        model.Host.anchoredPosition = new Vector2(-model.HostOffset.x, model.HostOffset.y) * _hostScale;
-                        model.Host.localScale = new Vector3(_hostScale, _hostScale, 1f);
+                        model.Host.anchoredPosition = UMath.Mul(new Vector2 { x = -model.HostOffset.x, y = model.HostOffset.y }, _hostScale);
+                        model.Host.localScale = new Vector3 { x = _hostScale, y = _hostScale, z = 1f };
                     }
                     Clip(row, true);
+                    TakesClicks(row, true);
                     return;
 
                 case PanelRow.RowKind.Heading when _tileMode:
@@ -1485,7 +1542,7 @@ namespace QuickSearch.UI
                         : HeadingText;
                     row.Right.gameObject.SetActive(false);
                     row.Underline.gameObject.SetActive(true);
-                    row.Underline.rectTransform.sizeDelta = new Vector2(0f, 1f);
+                    row.Underline.rectTransform.sizeDelta = new Vector2 { x = 0f, y = 1f };
                     return;
 
                 case PanelRow.RowKind.Heading:
@@ -1554,10 +1611,10 @@ namespace QuickSearch.UI
             RectTransform icon = row.Icon.rectTransform;
             if (model.Rotated)
             {
-                icon.anchorMin = icon.anchorMax = new Vector2(0.5f, 0.5f);
-                icon.pivot = new Vector2(0.5f, 0.5f);
-                icon.anchoredPosition = Vector2.zero;
-                icon.sizeDelta = new Vector2(row.Height - 4f, row.Width - 4f);
+                icon.anchorMin = icon.anchorMax = new Vector2 { x = 0.5f, y = 0.5f };
+                icon.pivot = new Vector2 { x = 0.5f, y = 0.5f };
+                icon.anchoredPosition = UMath.Vector2Zero;
+                icon.sizeDelta = new Vector2 { x = row.Height - 4f, y = row.Width - 4f };
                 icon.localRotation = ItemViewFactory.VerticalRotation;
             }
 
@@ -1601,7 +1658,7 @@ namespace QuickSearch.UI
             _unsearchedLooked = true;
             try
             {
-                GridItemView template = Resources.Load<ItemView>("Prefabs/UGUI/Layouts/grid_layout") as GridItemView;
+                GridItemView template = Resources.Load<ItemView>("Prefabs/UGUI/Layouts/grid_layout")?.TryCast<GridItemView>();
                 if (template != null && template._unsearchedBackground != null)
                 {
                     _unsearchedSource = template._unsearchedBackground.gameObject;
@@ -1661,11 +1718,11 @@ namespace QuickSearch.UI
                 {
                     graphic.raycastTarget = false;
                 }
-                if (row.Unsearched.transform is RectTransform rect)
+                if (row.Unsearched.transform?.TryCast<RectTransform>() is RectTransform rect)
                 {
                     Stretch(rect, 0f, 0f, 0f, 0f);
-                    rect.localScale = Vector3.one;
-                    rect.localRotation = Quaternion.identity;
+                    rect.localScale = UMath.Vector3One;
+                    rect.localRotation = UMath.QuaternionIdentity;
                 }
             }
             row.Unsearched.SetActive(true);
@@ -1676,11 +1733,11 @@ namespace QuickSearch.UI
         /// <summary>The row's own rect, a pixel in from each cell edge so the cell lines show between items.</summary>
         private static void FillCells(RectTransform rect)
         {
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.offsetMin = new Vector2(1f, 1f);
-            rect.offsetMax = new Vector2(-1f, -1f);
+            rect.anchorMin = UMath.Vector2Zero;
+            rect.anchorMax = UMath.Vector2One;
+            rect.pivot = new Vector2 { x = 0.5f, y = 0.5f };
+            rect.offsetMin = new Vector2 { x = 1f, y = 1f };
+            rect.offsetMax = new Vector2 { x = -1f, y = -1f };
         }
 
         /// <summary>A grid's cells: a dark field with a faint line at every cell edge.</summary>
@@ -1704,21 +1761,21 @@ namespace QuickSearch.UI
             {
                 RectTransform line = row.Lines[n].rectTransform;
                 line.gameObject.SetActive(true);
-                line.anchorMin = new Vector2(0f, 0f);
-                line.anchorMax = new Vector2(0f, 1f);
-                line.pivot = new Vector2(0.5f, 0.5f);
-                line.sizeDelta = new Vector2(1f, 0f);
-                line.anchoredPosition = new Vector2(i * _cell, 0f);
+                line.anchorMin = new Vector2 { x = 0f, y = 0f };
+                line.anchorMax = new Vector2 { x = 0f, y = 1f };
+                line.pivot = new Vector2 { x = 0.5f, y = 0.5f };
+                line.sizeDelta = new Vector2 { x = 1f, y = 0f };
+                line.anchoredPosition = new Vector2 { x = i * _cell, y = 0f };
             }
             for (int j = 0; j <= height; j++, n++)
             {
                 RectTransform line = row.Lines[n].rectTransform;
                 line.gameObject.SetActive(true);
-                line.anchorMin = new Vector2(0f, 1f);
-                line.anchorMax = new Vector2(1f, 1f);
-                line.pivot = new Vector2(0.5f, 0.5f);
-                line.sizeDelta = new Vector2(0f, 1f);
-                line.anchoredPosition = new Vector2(0f, -j * _cell);
+                line.anchorMin = new Vector2 { x = 0f, y = 1f };
+                line.anchorMax = new Vector2 { x = 1f, y = 1f };
+                line.pivot = new Vector2 { x = 0.5f, y = 0.5f };
+                line.sizeDelta = new Vector2 { x = 0f, y = 1f };
+                line.anchoredPosition = new Vector2 { x = 0f, y = -j * _cell };
             }
             for (; n < row.Lines.Count; n++)
             {
@@ -1736,7 +1793,7 @@ namespace QuickSearch.UI
             }
             catch (Exception)
             {
-                return new Color(0.5f, 0.5f, 0.5f, ItemTintAlpha);
+                return new Color { r = 0.5f, g = 0.5f, b = 0.5f, a = ItemTintAlpha };
             }
         }
 
@@ -1756,29 +1813,29 @@ namespace QuickSearch.UI
         /// <summary>The item's cells at a fixed cell size, shrunk to fit the icon box with its shape kept.</summary>
         private static Vector2 BlockSize(IntVec2 cells)
         {
-            float w = Mathf.Max(1, cells.X);
-            float h = Mathf.Max(1, cells.Y);
-            float cell = Mathf.Min(IconHeight, IconWidth / w, IconHeight / h);
-            return new Vector2(w * cell, h * cell);
+            float w = UMath.Max(1, cells.X);
+            float h = UMath.Max(1, cells.Y);
+            float cell = UMath.Min(IconHeight, IconWidth / w, IconHeight / h);
+            return new Vector2 { x = w * cell, y = h * cell };
         }
 
         private static void ResetIconBack(RowView row)
         {
             RectTransform back = row.IconBack.rectTransform;
             row.IconBack.color = IconBack;
-            back.anchorMin = back.anchorMax = new Vector2(0f, 0.5f);
-            back.pivot = new Vector2(0f, 0.5f);
-            back.sizeDelta = new Vector2(IconWidth, IconHeight);
-            back.anchoredPosition = new Vector2(Pad, 0f);
+            back.anchorMin = back.anchorMax = new Vector2 { x = 0f, y = 0.5f };
+            back.pivot = new Vector2 { x = 0f, y = 0.5f };
+            back.sizeDelta = new Vector2 { x = IconWidth, y = IconHeight };
+            back.anchoredPosition = new Vector2 { x = Pad, y = 0f };
         }
 
         private static void Place(TextMeshProUGUI text, float left, float right)
         {
             RectTransform rect = text.rectTransform;
-            rect.anchorMin = new Vector2(0f, 0f);
-            rect.anchorMax = new Vector2(1f, 1f);
-            rect.offsetMin = new Vector2(left, 0f);
-            rect.offsetMax = new Vector2(-right, 0f);
+            rect.anchorMin = new Vector2 { x = 0f, y = 0f };
+            rect.anchorMax = new Vector2 { x = 1f, y = 1f };
+            rect.offsetMin = new Vector2 { x = left, y = 0f };
+            rect.offsetMax = new Vector2 { x = -right, y = 0f };
         }
 
         private static string ItemName(Item item)
@@ -1797,7 +1854,7 @@ namespace QuickSearch.UI
         /// <summary>A darkened icon for an item the player hasn't examined, as the game draws one.</summary>
         private static void ShadeUnexamined(RowView row, bool examined, Color? back)
         {
-            row.Icon.color = examined ? Color.white : new Color(0f, 0f, 0f, 0.75f);
+            row.Icon.color = examined ? UMath.ColorWhite : new Color { r = 0f, g = 0f, b = 0f, a = 0.75f };
             if (back.HasValue)
             {
                 row.IconBack.color = examined ? back.Value : UnexaminedTint;
@@ -1836,7 +1893,8 @@ namespace QuickSearch.UI
                 ApplyIcon(row);
                 if (icon != null && icon.Changed != null)
                 {
-                    row.UnbindIcon = icon.Changed.Subscribe(() => ApplyIcon(row));
+                    Il2CppSystem.Action unbind = icon.Changed.Subscribe((System.Action)(() => ApplyIcon(row)));
+                    row.UnbindIcon = () => unbind?.Invoke();
                 }
             }
             catch (Exception e)
@@ -1888,10 +1946,10 @@ namespace QuickSearch.UI
                 // Indeterminate: the game does not expose how far a search has got, so nothing
                 // here pretends to know.
                 _barPhase = (_barPhase + dt * 0.55f) % 1f;
-                float track = _barTrack.rect.width;
+                float track = UMath.Width(_barTrack.rect);
                 float segment = _barSegment.sizeDelta.x;
-                _barSegment.anchoredPosition = new Vector2(Mathf.Lerp(-segment, track, _barPhase), 0f);
-                float pulse = 0.55f + 0.45f * Mathf.Sin(Time.unscaledTime * 4f);
+                _barSegment.anchoredPosition = new Vector2 { x = UMath.Lerp(-segment, track, _barPhase), y = 0f };
+                float pulse = 0.55f + 0.45f * UMath.Sin(Time.unscaledTime * 4f);
                 foreach (RowView row in _order)
                 {
                     if (row.Kind == PanelRow.RowKind.Pending)
@@ -1916,7 +1974,7 @@ namespace QuickSearch.UI
             }
 
             _scroll = Approach(_scroll, _targetScroll, MoveSpeed, dt, ref still);
-            _content.anchoredPosition = new Vector2(0f, _scroll);
+            _content.anchoredPosition = new Vector2 { x = 0f, y = _scroll };
 
             foreach (RowView row in _order)
             {
@@ -1951,12 +2009,12 @@ namespace QuickSearch.UI
         /// <summary>The selection bar (list) or outline (grid) at its current animated height.</summary>
         private void PlaceMarker()
         {
-            _selection.anchoredPosition = new Vector2(0f, -_selectionY);
+            _selection.anchoredPosition = new Vector2 { x = 0f, y = -_selectionY };
             if (_selectionVisible && _selectedIndex >= 0 && _selectedIndex < _order.Count && _order[_selectedIndex].Width > 0f)
             {
                 RowView row = _order[_selectedIndex];
-                _frame.sizeDelta = new Vector2(row.Width, row.Height);
-                _frame.anchoredPosition = new Vector2(_selectionX, -_selectionY);
+                _frame.sizeDelta = new Vector2 { x = row.Width, y = row.Height };
+                _frame.anchoredPosition = new Vector2 { x = _selectionX, y = -_selectionY };
             }
         }
 
@@ -1965,18 +2023,18 @@ namespace QuickSearch.UI
             if (row.Width > 0f)
             {
                 // In a grid: its own cells, at its place.
-                row.Rect.anchorMin = row.Rect.anchorMax = new Vector2(0f, 1f);
-                row.Rect.pivot = new Vector2(0f, 1f);
-                row.Rect.sizeDelta = new Vector2(row.Width, row.Height);
-                row.Rect.anchoredPosition = new Vector2(row.X, -row.Y);
+                row.Rect.anchorMin = row.Rect.anchorMax = new Vector2 { x = 0f, y = 1f };
+                row.Rect.pivot = new Vector2 { x = 0f, y = 1f };
+                row.Rect.sizeDelta = new Vector2 { x = row.Width, y = row.Height };
+                row.Rect.anchoredPosition = new Vector2 { x = row.X, y = -row.Y };
             }
             else
             {
-                row.Rect.anchorMin = new Vector2(0f, 1f);
-                row.Rect.anchorMax = new Vector2(1f, 1f);
-                row.Rect.pivot = new Vector2(0.5f, 1f);
-                row.Rect.sizeDelta = new Vector2(0f, row.Height);
-                row.Rect.anchoredPosition = new Vector2(0f, -row.Y);
+                row.Rect.anchorMin = new Vector2 { x = 0f, y = 1f };
+                row.Rect.anchorMax = new Vector2 { x = 1f, y = 1f };
+                row.Rect.pivot = new Vector2 { x = 0.5f, y = 1f };
+                row.Rect.sizeDelta = new Vector2 { x = 0f, y = row.Height };
+                row.Rect.anchoredPosition = new Vector2 { x = 0f, y = -row.Y };
             }
             row.Group.alpha = row.Dragged ? row.Alpha * 0.35f : row.Alpha;
         }
@@ -1995,7 +2053,7 @@ namespace QuickSearch.UI
             }
             _removing.Clear();
             _scroll = _targetScroll;
-            _content.anchoredPosition = new Vector2(0f, _scroll);
+            _content.anchoredPosition = new Vector2 { x = 0f, y = _scroll };
             _selectionY = _selectionTargetY;
             _selectionX = _selectionTargetX;
             PlaceMarker();
@@ -2003,12 +2061,12 @@ namespace QuickSearch.UI
 
         private static float Approach(float value, float target, float speed, float dt, ref bool still)
         {
-            if (Mathf.Abs(target - value) < 0.01f)
+            if (UMath.Abs(target - value) < 0.01f)
             {
                 return target;
             }
             still = false;
-            return Mathf.Lerp(value, target, 1f - Mathf.Exp(-speed * dt));
+            return UMath.Lerp(value, target, 1f - UMath.Exp(-speed * dt));
         }
 
         /// <summary>
@@ -2021,15 +2079,26 @@ namespace QuickSearch.UI
         /// </summary>
         private void PlaceOnScreen()
         {
-            if (!(_rect.parent is RectTransform parent))
+            if (!(_rect.parent?.TryCast<RectTransform>() is RectTransform parent))
             {
                 return;
             }
             ApplyOpacity();
+            if (_rootCanvas == null)
+            {
+                Canvas own = _rect.GetComponent<Canvas>() ?? _rect.GetComponentInParent<Canvas>();
+                _rootCanvas = own != null ? own.rootCanvas : null;
+                // The card's own canvas must know the HUD's camera, or its click-checker
+                // treats it as an overlay and looks in the wrong place.
+                if (own != null && _rootCanvas != null && own != _rootCanvas)
+                {
+                    own.worldCamera = _rootCanvas.worldCamera;
+                }
+            }
 
             Vector2 size = _rect.sizeDelta;
             float distanceScale = 1f;
-            Vector2 target = new Vector2(Settings.OffsetX.Value, Settings.OffsetY.Value);
+            Vector2 target = new Vector2 { x = Settings.OffsetX.Value, y = Settings.OffsetY.Value };
             CardAnchor.Side side = CardAnchor.Side.None;
             bool anchored = Settings.Placement.Value == CardPlacement.BesideContainer && _anchor != null;
             bool inView = true;
@@ -2043,19 +2112,14 @@ namespace QuickSearch.UI
                 if (world != null && _anchor.TryGetAnchor(world, out Vector3 point, out side))
                 {
                     Vector3 screen = world.WorldToScreenPoint(point);
-                    if (_rootCanvas == null)
-                    {
-                        Canvas own = _rect.GetComponentInParent<Canvas>();
-                        _rootCanvas = own != null ? own.rootCanvas : null;
-                    }
                     Camera uiCamera = _rootCanvas != null && _rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay
                         ? _rootCanvas.worldCamera
                         : null;
-                    if (screen.z > 0.05f && RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, screen, uiCamera, out Vector2 local))
+                    if (screen.z > 0.05f && RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, UMath.ToVector2(screen), uiCamera, out Vector2 local))
                     {
-                        target = local - parent.rect.center;
+                        target = UMath.Sub(local, UMath.Center(parent.rect));
                         // A touch larger up close, a touch smaller at arm's length, like a thing in the room.
-                        distanceScale = Mathf.Clamp(0.9f / Mathf.Max(screen.z, 0.1f), 0.88f, 1.1f);
+                        distanceScale = UMath.Clamp(0.9f / UMath.Max(screen.z, 0.1f), 0.88f, 1.1f);
                         projected = true;
                     }
                 }
@@ -2087,25 +2151,25 @@ namespace QuickSearch.UI
                 target.x -= width * 0.5f;
             }
 
-            Vector2 half = parent.rect.size * 0.5f;
+            Vector2 half = UMath.Mul(UMath.Size(parent.rect), 0.5f);
             if (anchored)
             {
                 if (inView && projected)
                 {
                     // Big containers put the spot beside them far out to the side: while the
                     // container is in view, the whole card is kept on screen.
-                    target.x = Mathf.Clamp(target.x, -half.x + 8f, Mathf.Max(-half.x + 8f, half.x - width - 8f));
-                    target.y = Mathf.Clamp(target.y, -half.y + height * 0.5f + 8f, Mathf.Max(-half.y + height * 0.5f + 8f, half.y - height * 0.5f - 8f));
+                    target.x = UMath.Clamp(target.x, -half.x + 8f, UMath.Max(-half.x + 8f, half.x - width - 8f));
+                    target.y = UMath.Clamp(target.y, -half.y + height * 0.5f + 8f, UMath.Max(-half.y + height * 0.5f + 8f, half.y - height * 0.5f - 8f));
                 }
                 if (Settings.Transitions.Value)
                 {
-                    target.y += Mathf.Sin(Time.unscaledTime * (2f * Mathf.PI / FloatPeriod)) * FloatHeight;
+                    target.y += UMath.Sin(Time.unscaledTime * (2f * Mathf.PI / FloatPeriod)) * FloatHeight;
                 }
             }
             else
             {
-                target.x = Mathf.Clamp(target.x, -half.x + 8f, Mathf.Max(-half.x + 8f, half.x - width - 8f));
-                target.y = Mathf.Clamp(target.y, -half.y + height * 0.5f + 8f, Mathf.Max(-half.y + height * 0.5f + 8f, half.y - height * 0.5f - 8f));
+                target.x = UMath.Clamp(target.x, -half.x + 8f, UMath.Max(-half.x + 8f, half.x - width - 8f));
+                target.y = UMath.Clamp(target.y, -half.y + height * 0.5f + 8f, UMath.Max(-half.y + height * 0.5f + 8f, half.y - height * 0.5f - 8f));
             }
 
             bool jump = !_placed || !Settings.Transitions.Value || (!_wasInView && inView);
@@ -2118,17 +2182,17 @@ namespace QuickSearch.UI
             }
             else if (inView)
             {
-                float t = 1f - Mathf.Exp(-FollowSpeed * Time.unscaledDeltaTime);
-                _position = Vector2.Lerp(_position, target, t);
-                _scale = Mathf.Lerp(_scale, scale, t);
+                float t = 1f - UMath.Exp(-FollowSpeed * Time.unscaledDeltaTime);
+                _position = UMath.Lerp(_position, target, t);
+                _scale = UMath.Lerp(_scale, scale, t);
             }
             _wasInView = inView;
             _rect.anchoredPosition = _position;
-            _rect.localScale = Vector3.one * _scale;
+            _rect.localScale = UMath.Mul(UMath.Vector3One, _scale);
 
             float visibility = inView ? 1f : 0f;
             _visibility = Settings.Transitions.Value
-                ? Mathf.MoveTowards(_visibility, visibility, Time.unscaledDeltaTime * 8f)
+                ? UMath.MoveTowards(_visibility, visibility, Time.unscaledDeltaTime * 8f)
                 : visibility;
             _group.alpha = _alpha * _visibility;
         }
@@ -2147,7 +2211,7 @@ namespace QuickSearch.UI
         {
             Color plate = Plate;
             plate.a = Settings.Opacity.Value;
-            if (_plate.color != plate)
+            if (UMath.Neq(_plate.color, plate))
             {
                 _plate.color = plate;
                 _plate.enabled = plate.a > 0.001f;
@@ -2170,7 +2234,7 @@ namespace QuickSearch.UI
                 ShaderUtilities.GetShaderPropertyIDs();
                 var material = new Material(font.material) { name = "QuickSearch text shadow" };
                 material.EnableKeyword(ShaderUtilities.Keyword_Underlay);
-                material.SetColor(ShaderUtilities.ID_UnderlayColor, new Color(0f, 0f, 0f, 0.85f));
+                material.SetColor(ShaderUtilities.ID_UnderlayColor, new Color { r = 0f, g = 0f, b = 0f, a = 0.85f });
                 material.SetFloat(ShaderUtilities.ID_UnderlayOffsetX, 0.35f);
                 material.SetFloat(ShaderUtilities.ID_UnderlayOffsetY, -0.35f);
                 material.SetFloat(ShaderUtilities.ID_UnderlayDilate, 0.15f);

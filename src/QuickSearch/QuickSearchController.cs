@@ -71,7 +71,7 @@ namespace QuickSearch
         /// From the ShowInventoryScreenLoot prefix. True: Quick Search opens in place of the loot
         /// screen, and vanilla's method is skipped.
         /// </summary>
-        public static bool TryTakeOver(EftGamePlayerOwner owner, CompoundItem loot, Action callback, bool isFakeContainer)
+        public static bool TryTakeOver(EftGamePlayerOwner owner, CompoundItem loot, Il2CppSystem.Action callback, bool isFakeContainer)
         {
             if (_bypassNextShow)
             {
@@ -84,7 +84,7 @@ namespace QuickSearch
                 return false;
             }
             bool matches = _armedOwner == owner && _armedItem == loot && Time.unscaledTime <= _armedUntil
-                           && _armedContainer != null && loot is SearchableItem;
+                           && _armedContainer != null && loot?.TryCast<SearchableItem>() != null;
             LootableContainer container = _armedContainer;
             Disarm();
             if (!matches)
@@ -92,14 +92,14 @@ namespace QuickSearch
                 return false;
             }
 
-            return StartSession(owner, container, (SearchableItem)loot, callback, isFakeContainer);
+            return StartSession(owner, container, loot.Cast<SearchableItem>(), callback, isFakeContainer);
         }
 
-        private static bool StartSession(EftGamePlayerOwner owner, LootableContainer container, SearchableItem loot, Action callback, bool isFakeContainer)
+        private static bool StartSession(EftGamePlayerOwner owner, LootableContainer container, SearchableItem loot, Il2CppSystem.Action callback, bool isFakeContainer)
         {
             Player player = owner.Player;
-            if (player == null || !(player.InventoryController is Player.PlayerInventoryController inventory)
-                || !(inventory.SearchController is IPlayerSearchController searcher))
+            if (player == null || !(player.InventoryController?.TryCast<Player.PlayerInventoryController>() is Player.PlayerInventoryController inventory)
+                || !(inventory.SearchController?.TryCast<IPlayerSearchController>() is IPlayerSearchController searcher))
             {
                 return false;
             }
@@ -217,7 +217,7 @@ namespace QuickSearch
         }
 
         /// <summary>From the TranslateAxes hook: while the card pointer is up, the mouse moves it instead of the view.</summary>
-        public static bool TryTakeLook(GamePlayerOwner owner, float[] axes)
+        public static bool TryTakeLook(GamePlayerOwner owner, Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<float> axes)
         {
             QuickSearchSession session = _session;
             if (session == null || axes == null || axes.Length < 6 || !Owns(owner) || !session.PointerActive)
@@ -238,20 +238,20 @@ namespace QuickSearch
         public static bool WantsCursor(PlayerOwner owner)
         {
             QuickSearchSession session = _session;
-            return session != null && owner is GamePlayerOwner gamePlayerOwner && Owns(gamePlayerOwner) && session.PointerActive;
+            return session != null && owner?.TryCast<GamePlayerOwner>() is GamePlayerOwner gamePlayerOwner && Owns(gamePlayerOwner) && session.PointerActive;
         }
 
         private static EftGamePlayerOwner _returnOwner;
         private static LootableContainer _returnContainer;
         private static SearchableItem _returnItem;
-        private static Action _returnCallback;
+        private static Il2CppSystem.Action _returnCallback;
         private static bool _returnFake;
         private static int _returnFrame;
 
         /// <summary>The inventory opened with Tab has closed: the card comes back if the container is still in reach, else the container closes as in vanilla.</summary>
         private static void ReturnFromInventory()
         {
-            Action callback = _returnCallback;
+            Il2CppSystem.Action callback = _returnCallback;
             EftGamePlayerOwner owner = _returnOwner;
             LootableContainer container = _returnContainer;
             SearchableItem item = _returnItem;
@@ -373,17 +373,17 @@ namespace QuickSearch
         /// Tab: hand the container to the real loot screen. The session has already let go of its
         /// panel and events but left the searches running; the screen picks them up.
         /// </summary>
-        public static void OpenLootScreen(EftGamePlayerOwner owner, SearchableItem item, Action callback, bool isFakeContainer, SearchableItem[] running, LootableContainer container)
+        public static void OpenLootScreen(EftGamePlayerOwner owner, SearchableItem item, Il2CppSystem.Action callback, bool isFakeContainer, SearchableItem[] running, LootableContainer container)
         {
             _handover = running;
             _handoverUntil = Time.unscaledTime + HandoverWindow;
             _bypassNextShow = true;
             // Closing the inventory calls the container's close; it is held for a frame so the card
             // can come back instead, while the player is still in reach.
-            Action onClose = callback;
+            Il2CppSystem.Action onClose = callback;
             if (container != null)
             {
-                onClose = () =>
+                onClose = (System.Action)(() =>
                 {
                     _returnOwner = owner;
                     _returnContainer = container;
@@ -391,7 +391,7 @@ namespace QuickSearch
                     _returnCallback = callback;
                     _returnFake = isFakeContainer;
                     _returnFrame = Time.frameCount + 1;
-                };
+                });
             }
             try
             {

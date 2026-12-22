@@ -68,10 +68,10 @@ namespace QuickSearch.Compat
             try
             {
                 Type session = info.Instance.GetType().Assembly.GetType(sessionTypeName, false);
-                var adapter = new LooterGroupAdapter(name, title, kind, info.Instance.Config);
+                var adapter = new LooterGroupAdapter(name, title, kind, ((BepInEx.Unity.IL2CPP.BasePlugin)info.Instance).Config);
                 if (session == null || !adapter.Resolve(session))
                 {
-                    QuickSearchPlugin.Log.LogWarning(name + " " + info.Metadata.Version
+                    QuickSearchPlugin.Logger.LogWarning(name + " " + info.Metadata.Version
                                                      + " is installed, but not in a shape this Quick Search knows; its containers show one at a time.");
                     return null;
                 }
@@ -79,7 +79,7 @@ namespace QuickSearch.Compat
             }
             catch (Exception e)
             {
-                QuickSearchPlugin.Log.LogWarning("Could not set up " + name + " support: " + e.Message);
+                QuickSearchPlugin.Logger.LogWarning("Could not set up " + name + " support: " + e.Message);
                 return null;
             }
         }
@@ -135,8 +135,8 @@ namespace QuickSearch.Compat
             {
                 var section = new ContainerSection
                 {
-                    Container = (LootableContainer)_entryContainer.GetValue(entry),
-                    Item = (SearchableItem)_entryItem.GetValue(entry),
+                    Container = _entryContainer.GetValue(entry) as LootableContainer,
+                    Item = _entryItem.GetValue(entry) as SearchableItem,
                     IsOpened = (bool)_entryOpened.GetValue(entry)
                 };
                 if (section.Container == null || section.Item == null)

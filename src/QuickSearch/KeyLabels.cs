@@ -21,7 +21,7 @@ namespace QuickSearch
             {
                 return null;
             }
-            KeyGroup[] bindings = null;
+            Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<KeyGroup> bindings = null;
             try
             {
                 bindings = Singleton<SettingsManager>.Instance?.Control.Settings.GetAllKeyBindings();
@@ -65,7 +65,7 @@ namespace QuickSearch
         /// <summary>The interact key's name, for "F TO SEARCH".</summary>
         public static string InteractKey()
         {
-            KeyGroup[] bindings = null;
+            Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<KeyGroup> bindings = null;
             try
             {
                 bindings = Singleton<SettingsManager>.Instance?.Control.Settings.GetAllKeyBindings();
@@ -87,7 +87,7 @@ namespace QuickSearch
             text.Append("<color=#D9D6CB>").Append(key.Replace(' ', '\u00A0')).Append("</color>\u00A0").Append(action.Replace(' ', '\u00A0'));
         }
 
-        private static string Key(IReadOnlyList<KeyGroup> bindings, EGameKey key, string fallback)
+        private static string Key(Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<KeyGroup> bindings, EGameKey key, string fallback)
         {
             if (bindings == null)
             {
@@ -95,7 +95,15 @@ namespace QuickSearch
             }
             try
             {
-                KeyGroup group = ControlSettingsGroup.GetKeyGroup(bindings, key);
+                KeyGroup group = null;
+                foreach (KeyGroup candidate in bindings)
+                {
+                    if (candidate != null && candidate.keyName == key)
+                    {
+                        group = candidate;
+                        break;
+                    }
+                }
                 if (group?.variants == null)
                 {
                     return fallback;

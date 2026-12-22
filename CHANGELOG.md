@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.7 (unreleased)
+
+- The cursor really stays on the card: Unity's own window confinement replaced it; the card's is now re-applied whenever it is replaced. Logs what it asked for and what held, once per card.
+
+## 0.4.6 (unreleased)
+
+- Loot screen style: the card's canvas gets the HUD's camera so clicks land on the game's items; Cabinet Looter / Jacket Looter groups are scaled to Grid-style tile size and sit side by side again; the view's edge no longer shows at the left. Wider click diagnostics.
+
 ## 0.4.5 (unreleased, untested)
 
 - The mouse cursor stays inside the loot card while it is up (released while the game's right-click menu is open, when the game loses focus, and when the cursor goes away or the card closes).

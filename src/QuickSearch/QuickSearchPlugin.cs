@@ -1,6 +1,9 @@
 using System;
 using BepInEx;
 using BepInEx.Logging;
+using BepInEx.Unity.IL2CPP;
+using SPTushonka.Reflection.Il2Cpp;
+using UnityEngine;
 using HarmonyLib;
 using QuickSearch.Compat;
 
@@ -20,21 +23,21 @@ namespace QuickSearch
     [BepInDependency(CompatibilityManager.CabinetLooterGuid, BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency(CompatibilityManager.JacketLooterGuid, BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency(CompatibilityManager.UIFixesGuid, BepInDependency.DependencyFlags.SoftDependency)]
-    public class QuickSearchPlugin : BaseUnityPlugin
+    public class QuickSearchPlugin : BasePlugin
     {
         public const string PluginGuid = "com.mybutthasarash.quicksearch";
         public const string PluginName = "Quick Search";
 
         /// <summary>Must match the csproj's Version.</summary>
-        public const string PluginVersion = "0.4.5";
+        public const string PluginVersion = "2.0.0";
 
-        internal static ManualLogSource Log;
+        internal static ManualLogSource Logger;
 
         private Harmony _harmony;
 
-        private void Awake()
+        public override void Load()
         {
-            Log = Logger;
+            Logger = Log;
             Settings.Bind(Config);
 
             _harmony = new Harmony(PluginGuid);
@@ -45,18 +48,37 @@ namespace QuickSearch
             }
             catch (Exception e)
             {
-                _harmony.UnpatchSelf();
-                Logger.LogError(PluginName + " " + PluginVersion
-                                + " could not apply its patches, so the game is unmodified: " + e);
+                Patches.DisableAll();
+                Log.LogError(PluginName + " " + PluginVersion
+                             + " could not apply its patches, so the game is unmodified: " + e);
                 return;
             }
 
-            Logger.LogInfo(PluginName + " " + PluginVersion + " loaded.");
+            // BasePlugin is not a MonoBehaviour on IL2CPP: the per-frame tick and the Unity
+            // messages live on a small injected component instead.
+            Il2CppInjection.RegisterAll(typeof(QuickSearchPlugin).Assembly, Log);
+            AddComponent<QuickSearchRunner>();
+
+            Log.LogInfo(PluginName + " " + PluginVersion + " loaded.");
         }
+
+        public override bool Unload()
+        {
+            CursorClip.Release();
+            QuickSearchController.Shutdown();
+            Patches.DisableAll();
+            return true;
+        }
+    }
+
+    /// <summary>The plugin's Unity messages: tick once a frame, compatibility check after every plugin loaded, cursor release.</summary>
+    public class QuickSearchRunner : MonoBehaviour
+    {
+        public QuickSearchRunner(IntPtr pointer) : base(pointer) { }
 
         private void Start()
         {
-            // Every other plugin has finished Awake by now, so their metadata and config are in.
+            // Every other plugin has finished loading by now, so their metadata and config are in.
             CompatibilityManager.Initialize();
         }
 
@@ -81,7 +103,6 @@ namespace QuickSearch
         {
             CursorClip.Release();
             QuickSearchController.Shutdown();
-            _harmony?.UnpatchSelf();
         }
     }
 }

@@ -4,7 +4,8 @@
     optionally installs it.
 
 .DESCRIPTION
-    Run this through PowerShell, not Bash: Bash mangles 'H:\SPT4.1.X' into 'H:SPT4.1.X'.
+    Run this through PowerShell, not Bash: Bash mangles 'H:\5PT' into 'H:5PT'.
+    SPT 5.0 build: compiles against the install's BepInEx\interop (launch the game once first).
 
     The zip is unpacked over the SPT root, so it carries the full path BepInEx/plugins/... and
     nothing else: no README or other loose file lands in a player's SPT folder. Entries are
@@ -22,8 +23,8 @@
     Do not run the unit tests first.
 
 .EXAMPLE
-    scripts\pack.ps1 -SPTPath H:\SPT4.1.X
-    scripts\pack.ps1 -SPTPath H:\SPT4.1.X -Install
+    scripts\pack.ps1 -SPTPath H:\5PT
+    scripts\pack.ps1 -SPTPath H:\5PT -Install
 #>
 param(
     [Parameter(Mandatory = $true)][string] $SPTPath,
@@ -40,8 +41,8 @@ $project = Join-Path $root 'src\QuickSearch\QuickSearch.csproj'
 $source = Join-Path $root 'src\QuickSearch\QuickSearchPlugin.cs'
 $tests = Join-Path $root 'tests\QuickSearch.Tests\QuickSearch.Tests.csproj'
 
-if (-not (Test-Path (Join-Path $SPTPath 'BepInEx\core\BepInEx.dll'))) {
-    throw "SPTPath '$SPTPath' is not an SPT install root: no BepInEx\core\BepInEx.dll."
+if (-not (Test-Path (Join-Path $SPTPath 'BepInEx\interop\Assembly-CSharp.dll'))) {
+    throw "SPTPath '$SPTPath' has no BepInEx\interop\Assembly-CSharp.dll: not an SPT 5 install, or the game has not been launched once."
 }
 
 # ---- version agreement -----------------------------------------------------------
@@ -60,18 +61,18 @@ if (-not $SkipTests) {
 }
 
 # ---- build -----------------------------------------------------------------------
-dotnet build $project -c Release "-p:SPTPath=$SPTPath" --nologo
+dotnet build $project -c Release "-p:SPTPath=$SPTPath" -p:DeployToSPT=false --nologo
 if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
 $built = Join-Path $root 'src\QuickSearch\bin\Release\QuickSearch.dll'
 
 # ---- zip -------------------------------------------------------------------------
 $entries = [ordered]@{
-    'BepInEx/plugins/QuickSearch.dll' = $built
+    'BepInEx/plugins/QuickSearch/QuickSearch.dll' = $built
 }
 
 $dist = Join-Path $root 'dist'
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
-$zip = Join-Path $dist "QuickSearch-$version.zip"
+$zip = Join-Path $dist "QuickSearch-$version-SPT5.0.zip"
 if (Test-Path $zip) { Remove-Item $zip -Force }
 
 $archive = [System.IO.Compression.ZipFile]::Open($zip, [System.IO.Compression.ZipArchiveMode]::Create)
@@ -99,10 +100,11 @@ $names | ForEach-Object { Write-Host "  $_" }
 
 # ---- install ---------------------------------------------------------------------
 if ($Install) {
-    if (Get-Process EscapeFromTarkov -ErrorAction SilentlyContinue) {
-        throw 'The game is running; close it before installing (the DLL is locked).'
+    if (Get-Process EscapeFromTarkov, SPT.Server -ErrorAction SilentlyContinue) {
+        throw 'The game or the SPT server is running; close both before installing.'
     }
-    $dest = Join-Path $SPTPath 'BepInEx\plugins'
+    $dest = Join-Path $SPTPath 'BepInEx\plugins\QuickSearch'
+    New-Item -ItemType Directory -Force -Path $dest | Out-Null
     Copy-Item $built $dest -Force
     Write-Host "Installed to $dest" -ForegroundColor Green
 }

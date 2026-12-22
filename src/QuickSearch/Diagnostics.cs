@@ -13,18 +13,18 @@ namespace QuickSearch
         {
             if (Enabled)
             {
-                QuickSearchPlugin.Log.LogInfo(message);
+                QuickSearchPlugin.Logger.LogInfo(message);
             }
         }
 
         public static void Error(string message)
         {
-            QuickSearchPlugin.Log.LogError(message);
+            QuickSearchPlugin.Logger.LogError(message);
         }
 
         public static void Warning(string message)
         {
-            QuickSearchPlugin.Log.LogWarning(message);
+            QuickSearchPlugin.Logger.LogWarning(message);
         }
     }
 }

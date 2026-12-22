@@ -8,6 +8,31 @@ https://github.com/JoelHauser/quicklootr (the repo is "quicklootr", the mod "Qui
 How it works and why: `docs/TECHNICAL.md`. Read it before changing a hook. What changed per
 version: `CHANGELOG.md`.
 
+## SPT 5.0 port (branch spt-5.0, this worktree) -- 2026-12-22
+
+**2.0.0, from 4.1's 0.4.7 (main 8e8b17e + the uncommitted 0.4.6/0.4.7 files). Builds against H:\5PT** (Joel: all 5.0
+builds go there; H:\SPT5.X is gone). Built 0 errors against the old SPT5.X interop, SPT IL2CPP analyzer clean, jitcheck
+0 invalid; not yet rebuilt against 5PT (needs its first launch), never installed, never run. Uncommitted.
+
+2026-12-22: first run: no clicks on items, card too far from the container. Both fixed as in 4.1's 0.4.8 (host row's
+CanvasGroup takes clicks; `BesideEdge` / `AnchorMath`), jitcheck 456/0 invalid, installed in 5PT, not yet run.
+
+What changed for IL2CPP (4.1 source untouched; 5.0 fixes stay here):
+- `BasePlugin` + injected `QuickSearchRunner` (Start/Update/OnApplicationFocus/OnDestroy); `Unload()` takes patches off.
+- Hooks are `ModulePatch` subclasses (`QuickSearchPatch.cs`, SPT0014), targets found by name + parameter count; signatures
+  checked against 1.3.5 (`TranslateAxes(ref Il2CppStructArray<float>)`, close callback is `Il2CppSystem.Action`).
+- `ActionPanel._owner` and `Player._waitInventoryCoroutine` read directly (were reflection).
+- Game events (`OnItemFound`, `AddItemEvent`, `DiedEvent`, `OnScreenChanged`...) go through the interop's managed events;
+  each handler is one stored delegate so `-=` finds it. `Subscribe(...)` returns `Il2CppSystem.Action`, wrapped.
+- `Grid.ContainedItems.Items` iterated into managed pairs; key bindings looked up by hand (`GetKeyGroup` wants an IL2CPP list).
+- Raycast hits / GetWorldCorners buffers are IL2CPP arrays; `UIEventSystem.SetTemporaryStatus(EInputEnabler.Console, on)`.
+- Plugin lookup: `IL2CPPChainloader.Instance.Plugins`; looter adapters read Cabinet/Jacket Looter 2.x sessions (same names).
+- Unity struct ctors / math rewritten to managed (`UMath.cs`, SPTStudy managedmath).
+- Install path `BepInEx\plugins\QuickSearch\QuickSearch.dll`, zip `QuickSearch-2.0.0-SPT5.0.zip`.
+
+Unverified on 1.3.5, check in the first log: `Resources.Load<ItemView>("Prefabs/UGUI/Layouts/grid_layout")` (unsearched
+look), the "Unsearched Panel" child name, the loot-screen view host, legacy `Input` mouse calls, KeyboardShortcut (old type, obsolete).
+
 ## State (2026-12-21)
 
 **0.4.5 on main, installed in H:\SPT4.1.X FIKA, not yet run in game.** Joel raids from the FIKA

@@ -1,4 +1,5 @@
 using System;
+using SPTushonka.Reflection.Il2Cpp;
 using BepInEx.Configuration;
 using System.Collections.Generic;
 using Comfort.Common;
@@ -55,17 +56,13 @@ namespace QuickSearch
 
         private const float NotificationRepeat = 1.5f;
 
-        /// <summary>Player's inventory-pose watcher. Looked up softly: a client without it just skips the tidy-up.</summary>
-        private static readonly System.Reflection.FieldInfo WaitInventoryField =
-            HarmonyLib.AccessTools.Field(typeof(Player), "_waitInventoryCoroutine");
-
         public readonly EftGamePlayerOwner Owner;
         private readonly Player _player;
         private readonly Player.PlayerInventoryController _inventory;
         private readonly IPlayerSearchController _searcher;
         private readonly LootableContainer _opened;
         private readonly SearchableItem _openedItem;
-        private readonly Action _closeCallback;
+        private readonly Il2CppSystem.Action _closeCallback;
         private readonly bool _isFakeContainer;
         private readonly CardAnchor _anchor;
 
@@ -135,7 +132,7 @@ namespace QuickSearch
         private float _lastNotificationAt;
 
         public QuickSearchSession(EftGamePlayerOwner owner, Player player, Player.PlayerInventoryController inventory,
-            IPlayerSearchController searcher, LootableContainer opened, SearchableItem openedItem, Action closeCallback, bool isFakeContainer)
+            IPlayerSearchController searcher, LootableContainer opened, SearchableItem openedItem, Il2CppSystem.Action closeCallback, bool isFakeContainer)
         {
             Owner = owner;
             _player = player;
@@ -191,24 +188,31 @@ namespace QuickSearch
             _player.SetInventoryOpened(true);
             _inventoryFlagSet = true;
 
-            _searcher.OnItemFound += ItemFound;
-            _unsubscribe.Add(() => _searcher.OnItemFound -= ItemFound);
-            _searcher.OnItemSearched += ContainerSearched;
-            _unsubscribe.Add(() => _searcher.OnItemSearched -= ContainerSearched);
-            _unsubscribe.Add(_searcher.SearchOperations.ItemsChanged.Subscribe(MarkDirty));
+            // SPT 5: one delegate instance per handler, so the interop's managed-event remove finds
+            // the delegate it was given on add.
+            Action<Item> itemFound = ItemFound;
+            Action<SearchableItem> containerSearched = ContainerSearched;
+            _searcher.OnItemFound += itemFound;
+            _unsubscribe.Add(() => _searcher.OnItemFound -= itemFound);
+            _searcher.OnItemSearched += containerSearched;
+            _unsubscribe.Add(() => _searcher.OnItemSearched -= containerSearched);
+            Il2CppSystem.Action unsubscribeOperations = _searcher.SearchOperations.ItemsChanged.Subscribe((System.Action)MarkDirty);
+            _unsubscribe.Add(() => unsubscribeOperations?.Invoke());
 
             var owners = new HashSet<IItemOwner>();
+            Action<AddItemEventArgs> itemAdded = ItemAdded;
+            Action<RemoveItemEventArgs> itemRemoved = ItemRemoved;
             foreach (ContainerSection section in _display)
             {
                 IItemOwner owner = section.Container != null ? section.Container.ItemOwner : null;
                 if (owner != null && owners.Add(owner))
                 {
-                    owner.AddItemEvent += ItemAdded;
-                    owner.RemoveItemEvent += ItemRemoved;
+                    owner.AddItemEvent += itemAdded;
+                    owner.RemoveItemEvent += itemRemoved;
                     _unsubscribe.Add(() =>
                     {
-                        owner.AddItemEvent -= ItemAdded;
-                        owner.RemoveItemEvent -= ItemRemoved;
+                        owner.AddItemEvent -= itemAdded;
+                        owner.RemoveItemEvent -= itemRemoved;
                     });
                 }
             }
@@ -216,12 +220,14 @@ namespace QuickSearch
             IHealthController health = _player.HealthController;
             if (health != null)
             {
-                health.DiedEvent += Died;
-                _unsubscribe.Add(() => health.DiedEvent -= Died);
+                Action<EDamageType> died = Died;
+                health.DiedEvent += died;
+                _unsubscribe.Add(() => health.DiedEvent -= died);
             }
             EftScreenManager screens = EftScreenManager.Instance;
-            screens.OnScreenChanged += ScreenChanged;
-            _unsubscribe.Add(() => screens.OnScreenChanged -= ScreenChanged);
+            Action<EEftScreenType> screenChanged = ScreenChanged;
+            screens.OnScreenChanged += screenChanged;
+            _unsubscribe.Add(() => screens.OnScreenChanged -= screenChanged);
 
             // The opened container is searched the way the loot panel does it on opening.
             ContainerSection opened = OpenedSection();
@@ -430,10 +436,11 @@ namespace QuickSearch
             _inventoryFlagSet = false;
             Try(() =>
             {
-                if (WaitInventoryField != null && WaitInventoryField.GetValue(_player) is Coroutine watcher)
+                Coroutine watcher = _player._waitInventoryCoroutine;
+                if (watcher != null)
                 {
                     _player.StopCoroutine(watcher);
-                    WaitInventoryField.SetValue(_player, null);
+                    _player._waitInventoryCoroutine = null;
                 }
             }, "stop the inventory pose watcher");
             try
@@ -682,10 +689,10 @@ namespace QuickSearch
                 {
                     anyRows = true;
                     PanelRow hostRow = PanelRow.ForHost(section, host.Rect, host.Measure());
-                    hostRow.HostOffset = host.GridArea.position;
+                    hostRow.HostOffset = UMath.Position(host.GridArea);
                     _rows.Add(hostRow);
                 }
-                else if (gridStyle && section.Item is CompoundItem compound && compound.Grids != null && compound.Grids.Length > 0)
+                else if (gridStyle && section.Item?.TryCast<CompoundItem>() is CompoundItem compound && compound.Grids != null && compound.Grids.Length > 0)
                 {
                     anyRows |= AddGrids(section, compound, searched);
                 }
@@ -758,7 +765,7 @@ namespace QuickSearch
                     continue;
                 }
                 _placed.Clear();
-                foreach (KeyValuePair<Item, LocationInGrid> pair in grid.ContainedItems)
+                foreach (KeyValuePair<Item, LocationInGrid> pair in GridItems(grid))
                 {
                     _placed.Add(pair);
                 }
@@ -1050,7 +1057,7 @@ namespace QuickSearch
                 }
                 else
                 {
-                    progress = Mathf.Max(0.02f, (float)_takeAllDone / _takeAllTotal);
+                    progress = UMath.Max(0.02f, (float)_takeAllDone / _takeAllTotal);
                 }
             }
             _panel.SetTakeAllFill(charge, progress);
@@ -1108,6 +1115,10 @@ namespace QuickSearch
             {
                 _pointerShown = active;
                 _panel?.ShowPointer(active);
+                if (active)
+                {
+                    CursorClip.ReportNext();
+                }
                 // The game's own views take the cursor's clicks, drags and right-clicks directly;
                 // its own hover highlight replaces the wheel's outline while the cursor is up.
                 _panel?.SetInteractive(active && _hostsUp);
@@ -1222,7 +1233,14 @@ namespace QuickSearch
                 Try(host.Close, "close a loot view");
             }
             _hosts.Clear();
-            Try(() => ItemUiContext.Instance?.CloseAllWindows(), "close the game's item windows");
+            try
+            {
+                ItemUiContext.Instance?.CloseAllWindows();
+            }
+            catch (Exception)
+            {
+                // The game's 'close all' throws on a window it never made in raid; nothing is open.
+            }
             _panel?.SetInteractive(false);
         }
 
@@ -1238,7 +1256,7 @@ namespace QuickSearch
             _lootOrder.Clear();
             foreach (ContainerSection section in _display)
             {
-                if (!_searcher.IsSearched(section.Item) || !(section.Item is CompoundItem compound) || compound.Grids == null)
+                if (!_searcher.IsSearched(section.Item) || !(section.Item?.TryCast<CompoundItem>() is CompoundItem compound) || compound.Grids == null)
                 {
                     continue;
                 }
@@ -1249,7 +1267,7 @@ namespace QuickSearch
                         continue;
                     }
                     _placed.Clear();
-                    foreach (KeyValuePair<Item, LocationInGrid> pair in grid.ContainedItems)
+                    foreach (KeyValuePair<Item, LocationInGrid> pair in GridItems(grid))
                     {
                         if (_searcher.IsItemKnown(pair.Key))
                         {
@@ -1267,9 +1285,9 @@ namespace QuickSearch
             int index = _lootSelected != null ? _lootOrder.IndexOf(_lootSelected) : -1;
             if (index < 0)
             {
-                index = _lootOrder.Count == 0 ? -1 : Mathf.Clamp(_lootIndex, 0, _lootOrder.Count - 1);
+                index = _lootOrder.Count == 0 ? -1 : UMath.Clamp(_lootIndex, 0, _lootOrder.Count - 1);
             }
-            _lootIndex = Mathf.Max(0, index);
+            _lootIndex = UMath.Max(0, index);
             _lootSelected = index >= 0 ? _lootOrder[index] : null;
         }
 
@@ -1344,7 +1362,7 @@ namespace QuickSearch
                 return;
             }
             _eventSystemOn = on;
-            Try(() => UIEventSystem.Instance.SetTemporaryStatus(on), "switch the game's UI event system");
+            Try(() => UIEventSystem.Instance.SetTemporaryStatus(UIEventSystem.EInputEnabler.Console, on), "switch the game's UI event system");
         }
 
         private int _clicksReported;
@@ -1360,8 +1378,8 @@ namespace QuickSearch
                     Diagnostics.Debug("Click: no EventSystem.");
                     return;
                 }
-                var data = new UnityEngine.EventSystems.PointerEventData(events) { position = Input.mousePosition };
-                var hits = new List<UnityEngine.EventSystems.RaycastResult>();
+                var data = new UnityEngine.EventSystems.PointerEventData(events) { position = UMath.ToVector2(Input.mousePosition) };
+                var hits = new Il2CppSystem.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
                 events.RaycastAll(data, hits);
                 var text = new System.Text.StringBuilder();
                 text.Append("Click at ").Append(Input.mousePosition.ToString("F0")).Append(": EventSystem ").Append(events.name)
@@ -1373,6 +1391,10 @@ namespace QuickSearch
                 {
                     text.Append(' ').Append(hits[i].gameObject != null ? hits[i].gameObject.name : "?")
                         .Append(" [").Append(hits[i].module != null ? hits[i].module.name : "?").Append("];");
+                }
+                if (_panel != null)
+                {
+                    text.Append(" | ").Append(_panel.DescribeClick(UMath.ToVector2(Input.mousePosition)));
                 }
                 Diagnostics.Debug(text.ToString());
             }
@@ -1406,7 +1428,7 @@ namespace QuickSearch
                 _pressAt = Input.mousePosition;
             }
             if (_dragItem == null && _pressRow >= 0 && Input.GetMouseButton(0)
-                && (Input.mousePosition - _pressAt).sqrMagnitude > DragThreshold * DragThreshold)
+                && UMath.SqrMagnitude((UMath.Sub(Input.mousePosition, _pressAt))) > DragThreshold * DragThreshold)
             {
                 StartDrag(_pressRow);
             }
@@ -1527,7 +1549,7 @@ namespace QuickSearch
                 return new StringError("No target");
             }
             PanelRow model = _rows[gridRow];
-            if (!(model.Section?.Item is CompoundItem compound) || compound.Grids == null || model.GridIndex >= compound.Grids.Length)
+            if (!(model.Section?.Item?.TryCast<CompoundItem>() is CompoundItem compound) || compound.Grids == null || model.GridIndex >= compound.Grids.Length)
             {
                 return new StringError("No grid");
             }
@@ -1535,12 +1557,12 @@ namespace QuickSearch
             IntVec2 cells = item.CalculateCellSize();
             int w = _dragRotated ? cells.Y : cells.X;
             int h = _dragRotated ? cells.X : cells.Y;
-            cellX = Mathf.Clamp(cx - _grabX, 0, Mathf.Max(0, grid.GridWidth - w));
-            cellY = Mathf.Clamp(cy - _grabY, 0, Mathf.Max(0, grid.GridHeight - h));
+            cellX = UMath.Clamp(cx - _grabX, 0, UMath.Max(0, grid.GridWidth - w));
+            cellY = UMath.Clamp(cy - _grabY, 0, UMath.Max(0, grid.GridHeight - h));
             size = new IntVec2(w, h);
             targetRow = gridRow;
             var location = new LocationInGrid(cellX, cellY, _dragRotated ? ItemRotation.Vertical : ItemRotation.Horizontal);
-            if (item.Parent != null && item.Parent.Container == grid && grid.GetItemLocation(item) == location)
+            if (item.Parent != null && (Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase)item.Parent.Container == grid && grid.GetItemLocation(item) == location)
             {
                 return new StringError("Same place");
             }
@@ -1558,10 +1580,10 @@ namespace QuickSearch
             Item target = onItem && hit >= 0 ? _rows[hit].Item : null;
 
             // Ammo onto a magazine loads it, as the loot screen's grid does (GridView.AcceptItem).
-            if (item is Ammo ammo && target is Magazine magazine && target != item)
+            if (item?.TryCast<Ammo>() is Ammo ammo && target?.TryCast<Magazine>() is Magazine magazine && target != item)
             {
                 int room = magazine.MaxCount - magazine.Count;
-                int count = Mathf.Min(ammo.StackObjectsCount, room);
+                int count = UMath.Min(ammo.StackObjectsCount, room);
                 if (count > 0)
                 {
                     Try(() => _inventory.LoadMagazine(ammo, magazine, count).HandleExceptions(), "load the magazine");
@@ -1579,7 +1601,7 @@ namespace QuickSearch
             }
             if (operation.Failed)
             {
-                if (operation.Error is InventoryError inventoryError)
+                if (operation.Error?.TryCast<InventoryError>() is InventoryError inventoryError)
                 {
                     Notify(inventoryError.GetLocalizedDescription());
                 }
@@ -1589,7 +1611,7 @@ namespace QuickSearch
             {
                 return;
             }
-            if (operation.Value is IPossibleDestroyResult destroy && destroy.ItemsDestroyRequired)
+            if (operation.Value?.TryCast<IPossibleDestroyResult>() is IPossibleDestroyResult destroy && destroy.ItemsDestroyRequired)
             {
                 Notify(new DiscardLimitsReachedError(item, destroy.ItemsToDestroy).GetLocalizedDescription());
                 return;
@@ -1632,7 +1654,7 @@ namespace QuickSearch
                     return "Unknown item".Localized();
                 }
                 string text = Singleton<ItemFactory>.Instance.BriefItemName(item, item.Name.Localized());
-                if (item is SingleUseContainer)
+                if (item?.TryCast<SingleUseContainer>() != null)
                 {
                     text = text + "\n\n<color=red>" + "UI/Inventory/CantUnpackInRaid".Localized() + "</color>";
                 }
@@ -1651,12 +1673,12 @@ namespace QuickSearch
         private bool TryTake(Item item)
         {
             OperationResult<IItemOperationResult> result = ItemManipulator.QuickFindAppropriatePlace(
-                item, _inventory, new CompoundItem[] { _inventory.Inventory.Equipment },
+                item, _inventory, _inventory.Inventory.Equipment.Cast<CompoundItem>().AsIl2CppEnumerable(),
                 ItemManipulator.EMoveItemOrder.MoveToAnotherSide, simulate: true);
 
             if (result.Failed)
             {
-                string text = result.Error is InventoryError inventoryError ? inventoryError.GetLocalizedDescription() : result.Error.ToString();
+                string text = result.Error?.TryCast<InventoryError>() is InventoryError inventoryError ? inventoryError.GetLocalizedDescription() : result.Error.ToString();
                 if (Diagnostics.Transfers)
                 {
                     Diagnostics.Debug("Could not take " + item + ": " + text);
@@ -1672,7 +1694,7 @@ namespace QuickSearch
                 }
                 return false;
             }
-            if (result.Value is IPossibleDestroyResult destroy && destroy.ItemsDestroyRequired)
+            if (result.Value?.TryCast<IPossibleDestroyResult>() is IPossibleDestroyResult destroy && destroy.ItemsDestroyRequired)
             {
                 Notify(new DiscardLimitsReachedError(item, destroy.ItemsToDestroy).GetLocalizedDescription());
                 return false;
@@ -1781,7 +1803,7 @@ namespace QuickSearch
             reach = settings != null ? settings.LOOT_RAYCAST_DISTANCE : 1f;
             float behind = settings != null ? settings.BEHIND_CAST : 0.3f;
             Ray ray = _player.InteractionRay;
-            Vector3 eyes = ray.origin + ray.direction * behind;
+            Vector3 eyes = UMath.Add(ray.origin, UMath.Mul(ray.direction, behind));
             distance = _anchor.DistanceFrom(eyes);
             return distance > reach;
         }
@@ -1953,9 +1975,9 @@ namespace QuickSearch
                 return false;
             }
             Collider collider = _opened.GetComponent<Collider>();
-            Vector3 centre = collider != null && collider.enabled ? collider.bounds.center : _opened.transform.position;
-            Vector3 toContainer = centre - camera.transform.position;
-            return toContainer.sqrMagnitude > 0.0001f && Vector3.Angle(camera.transform.forward, toContainer) > LookAwayAngle;
+            Vector3 centre = collider != null && collider.enabled ? UMath.Center(collider.bounds) : _opened.transform.position;
+            Vector3 toContainer = UMath.Sub(centre, camera.transform.position);
+            return UMath.SqrMagnitude(toContainer) > 0.0001f && Vector3.Angle(camera.transform.forward, toContainer) > LookAwayAngle;
         }
 
         private static string ContainerName(LootableContainer container, SearchableItem item)
@@ -1994,6 +2016,15 @@ namespace QuickSearch
                 Diagnostics.Debug("Quick Search " + _state + " -> " + state + ": " + reason + ".");
             }
             _state = state;
+        }
+
+        /// <summary>The grid's items with their cells, as managed pairs (the game's collection is an IL2CPP dictionary).</summary>
+        private static IEnumerable<KeyValuePair<Item, LocationInGrid>> GridItems(EftGrid grid)
+        {
+            foreach (var pair in grid.ContainedItems.Items)
+            {
+                yield return new KeyValuePair<Item, LocationInGrid>(pair.Key, pair.Value);
+            }
         }
 
         private static void Try(Action action, string what)

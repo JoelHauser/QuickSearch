@@ -99,12 +99,12 @@ namespace QuickSearch.UI
             _root.name = "QuickSearch loot view";
             _root.SetActive(true);
             _view = _root.GetComponent<SearchableItemView>();
-            Rect = (RectTransform)_root.transform;
-            Rect.anchorMin = Rect.anchorMax = new Vector2(0f, 1f);
-            Rect.pivot = new Vector2(0f, 1f);
-            Rect.anchoredPosition = Vector2.zero;
-            Rect.localScale = Vector3.one;
-            Rect.localRotation = Quaternion.identity;
+            Rect = _root.transform.Cast<RectTransform>();
+            Rect.anchorMin = Rect.anchorMax = new Vector2 { x = 0f, y = 1f };
+            Rect.pivot = new Vector2 { x = 0f, y = 1f };
+            Rect.anchoredPosition = UMath.Vector2Zero;
+            Rect.localScale = UMath.Vector3One;
+            Rect.localRotation = UMath.QuaternionIdentity;
 
             _rootContext = new DefaultItemContext(inventory.Inventory.Equipment, EItemViewType.Inventory);
             _childContext = _rootContext.CreateChild(item);
@@ -120,7 +120,7 @@ namespace QuickSearch.UI
         private const float LayoutHeight = 1400f;
 
         /// <summary>Space kept around the grids, as the loot screen leaves it.</summary>
-        private const float Margin = 4f;
+        private const float Margin = 1f;
 
         private static bool _measureReported;
         private static bool _gridReported;
@@ -137,16 +137,16 @@ namespace QuickSearch.UI
         {
             if (Rect == null)
             {
-                return Vector2.zero;
+                return UMath.Vector2Zero;
             }
-            if (Mathf.Abs(Rect.sizeDelta.x - LayoutWidth) > 0.5f || Mathf.Abs(Rect.sizeDelta.y - LayoutHeight) > 0.5f)
+            if (UMath.Abs(Rect.sizeDelta.x - LayoutWidth) > 0.5f || UMath.Abs(Rect.sizeDelta.y - LayoutHeight) > 0.5f)
             {
-                Rect.sizeDelta = new Vector2(LayoutWidth, LayoutHeight);
+                Rect.sizeDelta = new Vector2 { x = LayoutWidth, y = LayoutHeight };
             }
             LayoutRebuilder.ForceRebuildLayoutImmediate(Rect);
 
             float minX = float.MaxValue, minY = float.MaxValue, maxX = float.MinValue, maxY = float.MinValue;
-            var corners = new Vector3[4];
+            var corners = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector3>(4); // IL2CPP array: filled in place
             // Only what is showing: the view keeps a hidden spare grid template, and before the
             // search opens the container it shows its 'unsearched' panel instead of the grids.
             bool anyGrid = false;
@@ -156,7 +156,7 @@ namespace QuickSearch.UI
             }
             foreach (RectTransform rect in Shown(anyGrid))
             {
-                if (rect == null || rect.rect.width < 1f || rect.rect.height < 1f)
+                if (rect == null || UMath.Width(rect.rect) < 1f || UMath.Height(rect.rect) < 1f)
                 {
                     continue;
                 }
@@ -165,24 +165,24 @@ namespace QuickSearch.UI
                 {
                     Vector3 local = Rect.InverseTransformPoint(corner);
                     // Rect's pivot is its top left: x grows right, y grows up (so down is negative).
-                    minX = Mathf.Min(minX, local.x);
-                    maxX = Mathf.Max(maxX, local.x);
-                    minY = Mathf.Min(minY, -local.y);
-                    maxY = Mathf.Max(maxY, -local.y);
+                    minX = UMath.Min(minX, local.x);
+                    maxX = UMath.Max(maxX, local.x);
+                    minY = UMath.Min(minY, -local.y);
+                    maxY = UMath.Max(maxY, -local.y);
                 }
             }
             Rect area = minX < maxX && minY < maxY
                 ? new Rect(minX - Margin, minY - Margin, maxX - minX + 2f * Margin, maxY - minY + 2f * Margin)
-                : new Rect(0f, 0f, Mathf.Min(LayoutWidth, Rect.rect.width), Rect.rect.height);
+                : new Rect(0f, 0f, UMath.Min(LayoutWidth, UMath.Width(Rect.rect)), UMath.Height(Rect.rect));
             GridArea = area;
 
             if ((!_measureReported || (anyGrid && !_gridReported)) && Diagnostics.Enabled)
             {
                 _measureReported = true;
                 _gridReported |= anyGrid;
-                Diagnostics.Debug("Loot view laid out at " + Rect.rect.size + "; grids at " + area + ". Parts: " + Dump(Rect, 0));
+                Diagnostics.Debug("Loot view laid out at " + UMath.Size(Rect.rect) + "; grids at " + area + ". Parts: " + Dump(Rect, 0));
             }
-            return area.size;
+            return UMath.Size(area);
         }
 
         private System.Collections.Generic.IEnumerable<RectTransform> Shown(bool grids)
@@ -191,7 +191,7 @@ namespace QuickSearch.UI
             {
                 foreach (GridView grid in _root.GetComponentsInChildren<GridView>(false))
                 {
-                    yield return grid.transform as RectTransform;
+                    yield return grid.transform?.TryCast<RectTransform>();
                 }
                 yield break;
             }
@@ -227,7 +227,7 @@ namespace QuickSearch.UI
                 _watched.Clear();
                 foreach (GridView grid in _root.GetComponentsInChildren<GridView>(false))
                 {
-                    _watched.Add(grid.transform as RectTransform);
+                    _watched.Add(grid.transform?.TryCast<RectTransform>());
                 }
                 return true;
             }
@@ -236,12 +236,12 @@ namespace QuickSearch.UI
             {
                 if (rect != null)
                 {
-                    width += rect.rect.width;
-                    height += rect.rect.height;
+                    width += UMath.Width(rect.rect);
+                    height += UMath.Height(rect.rect);
                 }
             }
-            var span = new Vector2(width, height);
-            if ((span - _lastSpan).sqrMagnitude > 1f)
+            var span = new Vector2 { x = width, y = height };
+            if (UMath.SqrMagnitude((UMath.Sub(span, _lastSpan))) > 1f)
             {
                 _lastSpan = span;
                 return true;
@@ -259,7 +259,7 @@ namespace QuickSearch.UI
             {
                 if (view.Item == item)
                 {
-                    return view.transform as RectTransform;
+                    return view.transform?.TryCast<RectTransform>();
                 }
             }
             return null;
@@ -274,9 +274,9 @@ namespace QuickSearch.UI
             {
                 text.Append(" (off)");
             }
-            if (node is RectTransform rect)
+            if (node?.TryCast<RectTransform>() is RectTransform rect)
             {
-                text.Append(' ').Append(rect.rect.size.ToString("F0")).Append(" at ").Append(rect.anchoredPosition.ToString("F0"));
+                text.Append(' ').Append(UMath.Size(rect.rect).ToString("F0")).Append(" at ").Append(rect.anchoredPosition.ToString("F0"));
             }
             if (depth < 4 && node.childCount > 0)
             {
