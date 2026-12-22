@@ -15,7 +15,7 @@ namespace QuickSearch
     {
         /// <summary>The slowest change (a belt magazine) takes about half of this.</summary>
         private const float TooLong = 8f;
-        private const float Interval = 0.25f;
+        private const float Interval = 0.1f;
 
         private static readonly string[] StateNames =
         {
@@ -85,6 +85,15 @@ namespace QuickSearch
             string change = weapon == null ? null : Change(weapon.CurrentOperation);
             if (change != _change)
             {
+                // Always logged on SPT 5 until part changes from the card are confirmed there.
+                if (_change != null)
+                {
+                    QuickSearchPlugin.Logger.LogInfo("Hands: " + _change + " ended after " + (now - _since).ToString("F1") + " s.");
+                }
+                if (change != null)
+                {
+                    QuickSearchPlugin.Logger.LogInfo("Hands: " + change + " (" + Describe(weapon) + ").");
+                }
                 _change = change;
                 _since = now;
                 _ended = false;

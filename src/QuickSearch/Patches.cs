@@ -183,12 +183,46 @@ namespace QuickSearch
         }
 
         private static int _dropsReported;
+        private static int _slotDropsReported;
+
+        /// <summary>
+        /// A drop while the card is open, with one of the game's windows up or onto a slot: what the game says to it, always
+        /// logged until changing parts from the card is confirmed on SPT 5. Asks the question the game is about to ask itself.
+        /// </summary>
+        private static void ReportSlotDrop(DragItemContext dragged, PointerEventData eventData)
+        {
+            if (!QuickSearchController.IsActive || dragged == null || _slotDropsReported >= 60)
+            {
+                return;
+            }
+            UnityEngine.GameObject over = eventData?.pointerEnter;
+            SlotView slot = over != null ? over.GetComponentInParent<SlotView>() : null;
+            if (slot == null && !QuickSearchController.GameWindowOpen())
+            {
+                return;
+            }
+            _slotDropsReported++;
+            string text = "Part drop: " + dragged.Item?.TemplateId + " on ";
+            if (slot == null || slot.Slot == null)
+            {
+                text += over != null ? over.name : "nothing";
+            }
+            else
+            {
+                bool accepted = slot.CanAccept(dragged, null, out var operation);
+                var error = operation?.Error;
+                text += "slot " + slot.Slot.ID + (slot.Slot.ContainedItem != null ? " (occupied)" : " (empty)") + ": "
+                    + (accepted ? "accepted" : "refused") + (error != null ? ", " + error.GetIl2CppType().Name + ": " + error.ToString() : "");
+            }
+            QuickSearchPlugin.Logger.LogInfo(text + ".");
+        }
 
         /// <summary>9. ItemView.ProcessItem (diagnostics): what a drag was dropped on.</summary>
         private static void ItemDropPrefix(DragItemContext dragItemContext, PointerEventData eventData)
         {
             try
             {
+                ReportSlotDrop(dragItemContext, eventData);
                 if (!Diagnostics.Enabled || !QuickSearchController.PointerUp || _dropsReported >= 20)
                 {
                     return;

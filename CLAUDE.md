@@ -45,6 +45,11 @@ looting pose alike, so the pose alone shouldn't hang one. Added: `HandsWatch` (a
 over 8 s is ended with `FastForwardCurrentState`; always logs "The hands were stuck ..." with the animation state; a hanging item event is
 only logged) and `KeepPose` (the game drops the looting pose whenever the hands controller changes, as no inventory screen is up).
 Next report of stuck hands: look for those log lines first.
+Joel, later: changing attachments in the inspect window works from the card on 4.1 FIKA, not in 5PT (same raid as the stuck hands). Ruled
+out by reading: Seamless Swap's `SlotView.CanAccept` hook (5PT's Il2CppInterop copies boxed by-ref structs back), UI Fixes' raid modding
+(set to Never). Unproven suspect: 5PT-only WeaponCamoAndStickers hooks `Firearms.SetupMod`/`RemoveMod`, which run inside the part change.
+5.0 only, always logged until confirmed: "Part drop: ..." (accepted/refused + error; `ReportSlotDrop`) and "Hands: ..." start/end lines.
+No "Part drop" line at all = the drag never started. Remove both once part changes are confirmed.
 
 **0.4.13 change (built, tested, not yet run):** a card that returned from the inventory closes on Tab (`QuickSearchSession.FromInventory`, set in
 `ReturnFromInventory`), Joel's request; a card opened from the container still opens the inventory on Tab.
