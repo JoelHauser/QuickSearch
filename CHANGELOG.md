@@ -2,6 +2,7 @@
 
 ## 2.0.0, second update (unreleased; same as 0.4.9)
 
+- The whole container is always shown: tall ones (a technical supply crate) were cut off at the bottom. A container too tall for the screen is drawn smaller instead.
 - Loading and unloading magazines works on the card, by dragging or from the right-click menu. Closing the card or turning away stops it, as closing the loot screen does.
 - Loot screen style: items can be dragged while Alt is held for the cursor (onto other cells, ammo onto magazines), and an Alt-held click no longer equips.
 - Walking, Ctrl+click and R no longer take the cursor away; letting go of Alt in the middle of a drag or with a menu open doesn't either.

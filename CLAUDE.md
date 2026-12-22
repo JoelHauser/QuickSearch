@@ -35,6 +35,10 @@ look), the "Unsearched Panel" child name, the loot-screen view host, legacy `Inp
 
 ### Second update, 2026-12-22 (0.4.9 mirrored)
 
+**0.4.11 change (built, tested, not yet run):** the card's window was capped at "Visible rows" x 30 units for every style, so a
+5-row crate lost its last row, out of the cursor's reach. Grids are now shown whole (`UI/FitMath.cs`); a card too tall for
+the screen is scaled down. Only the list styles still use "Visible rows".
+
 **The 0.4.10 change is also built, tested and packed; not yet run in game.** Joel's 0.4.9 raid: moving items works, packing and unloading did
 nothing. Cause: `PlayerInventoryController._nextProcessLocked` starts true and only `InventoryScreen.Show` clears it, so
 `LoadMagazine`/`UnloadMagazine` both failed silently. `QuickSearchSession.AllowLoading` clears it with the looting pose and
