@@ -10,20 +10,20 @@ version: `CHANGELOG.md`.
 
 ## State (2026-12-22)
 
-**0.4.12 (built, tested, not yet run):** Joel confirmed 0.4.11 in raid (packing, unloading, attachments, crate shown whole).
+**0.4.12 (installed in FIKA, run in raid 2026-12-22: clean log, Joel: "looks great"):** Joel confirmed 0.4.11 in raid (packing, unloading, attachments, crate shown whole).
 Fixed after it: a menu button over TAKE ALL pressed both (`CursorCovered`, press must start on the bar); the 1 px grid lines
 flickered at sub-pixel positions, so cells are whole pixels and grids start on them (`PixelScale`, `Snapped`, `SnapToPixels`).
 
-**0.4.11 (built, tested, not yet run):** the card's window was capped at "Visible rows" x 30 units for every style, so a
+**0.4.11 (confirmed in raid):** the card's window was capped at "Visible rows" x 30 units for every style, so a
 5-row crate lost its last row, out of the cursor's reach. Grids are now shown whole (`UI/FitMath.cs`); a card too tall for
 the screen is scaled down. Only the list styles still use "Visible rows".
 
-**0.4.10 built, tested and packed; not yet run in game.** Joel's 0.4.9 raid: moving items works, packing and unloading did
+**0.4.10, confirmed in raid.** Joel's 0.4.9 raid: moving items works, packing and unloading did
 nothing. Cause: `PlayerInventoryController._nextProcessLocked` starts true and only `InventoryScreen.Show` clears it, so
 `LoadMagazine`/`UnloadMagazine` both failed silently. `QuickSearchSession.AllowLoading` clears it with the looting pose and
 sets it again (plus `StopProcesses`) in `RestoreHands`, as the screen's Close does.
 
-**0.4.9 built, tested and packed; not yet run in game.** Joel's 0.4.8 raid: clicks and the context menu work, dragging
+**0.4.9, confirmed in raid.** Joel's 0.4.8 raid: clicks and the context menu work, dragging
 did not. Cause: UI Fixes' force swap key is Alt (`SwapPatches.IsForceSwapPressed`), and he holds Alt for the cursor
 (hold mode), so drops on empty cells and ammo onto magazines were refused. Fixed by a postfix on that method (only our Alt held = not pressed; the other Alt key still force-swaps).
 - `PointerKeys` reads the key raw (KeyboardShortcut.IsPressed is false while any other key is down).
