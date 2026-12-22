@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.12 (unreleased)
+
+- Clicking a button in the game's right-click menu (Discard) no longer also presses TAKE ALL behind it. Dropping a dragged item on the bar doesn't either.
+- The grid lines and boxes no longer flicker as the card moves.
+
 ## 0.4.11 (unreleased)
 
 - The whole container is always shown: tall ones (a technical supply crate) were cut off at the bottom. A container too tall for the screen is drawn smaller instead.

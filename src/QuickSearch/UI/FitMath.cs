@@ -24,6 +24,21 @@ namespace QuickSearch.UI
         }
 
         /// <summary>
+        /// A grid cell's size as a whole number of pixels, so every one of its thin lines is drawn the same.
+        /// Keeps the <paramref name="current"/> size until the wanted one is clearly another, so a card swaying
+        /// between two sizes doesn't keep switching.
+        /// </summary>
+        public static float SnapCell(float pixels, float current)
+        {
+            if (pixels < 4f)
+            {
+                return pixels;
+            }
+            float off = pixels - current;
+            return off > -0.75f && off < 0.75f ? current : (float)System.Math.Round(pixels);
+        }
+
+        /// <summary>
         /// The visible part of the contents. A list is cut to the "Visible rows" setting and scrolls; a container's
         /// grid is shown whole, since the cursor needs every cell.
         /// </summary>

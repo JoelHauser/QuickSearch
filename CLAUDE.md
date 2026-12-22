@@ -10,6 +10,10 @@ version: `CHANGELOG.md`.
 
 ## State (2026-12-22)
 
+**0.4.12 (built, tested, not yet run):** Joel confirmed 0.4.11 in raid (packing, unloading, attachments, crate shown whole).
+Fixed after it: a menu button over TAKE ALL pressed both (`CursorCovered`, press must start on the bar); the 1 px grid lines
+flickered at sub-pixel positions, so cells are whole pixels and grids start on them (`PixelScale`, `Snapped`, `SnapToPixels`).
+
 **0.4.11 (built, tested, not yet run):** the card's window was capped at "Visible rows" x 30 units for every style, so a
 5-row crate lost its last row, out of the cursor's reach. Grids are now shown whole (`UI/FitMath.cs`); a card too tall for
 the screen is scaled down. Only the list styles still use "Visible rows".
