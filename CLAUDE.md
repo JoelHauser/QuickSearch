@@ -39,6 +39,13 @@ look), the "Unsearched Panel" child name, the loot-screen view host, legacy `Inp
 
 ### Updates mirrored from 4.1, 2026-12-22 (0.4.9 to 0.4.12)
 
+**0.4.14 change (built, tested, not yet run):** Joel got stuck ("busy") hands in 5PT after editing a weapon from the card. CAUSE NOT
+PROVEN: no error logged and diagnostics were off. The M4A1's weapon animator (only one checked, 4.1 bundle) can finish part/magazine changes from the idle or the
+looting pose alike, so the pose alone shouldn't hang one. Added: `HandsWatch` (a part/magazine change begun with a card open and running
+over 8 s is ended with `FastForwardCurrentState`; always logs "The hands were stuck ..." with the animation state; a hanging item event is
+only logged) and `KeepPose` (the game drops the looting pose whenever the hands controller changes, as no inventory screen is up).
+Next report of stuck hands: look for those log lines first.
+
 **0.4.13 change (built, tested, not yet run):** a card that returned from the inventory closes on Tab (`QuickSearchSession.FromInventory`, set in
 `ReturnFromInventory`), Joel's request; a card opened from the container still opens the inventory on Tab.
 

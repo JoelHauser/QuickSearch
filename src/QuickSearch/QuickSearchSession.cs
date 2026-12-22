@@ -92,6 +92,7 @@ namespace QuickSearch
 
         /// <summary>When the cursor was last up or an item last in use: hands that change just after that are the card's doing.</summary>
         private float _cardUsedAt = -100f;
+        private float _poseCheckAt;
         private const float HandsGrace = 3f;
 
         private Item _selected;
@@ -175,6 +176,8 @@ namespace QuickSearch
 
         /// <summary>The card came back after the inventory it opened was closed: Tab closes it instead of opening the inventory again.</summary>
         public bool FromInventory { get; set; }
+
+        public Player Player => _player;
 
         public bool IsInteractive => _state == State.Searching || _state == State.Complete;
 
@@ -290,6 +293,7 @@ namespace QuickSearch
                 Close("hands changed");
                 return;
             }
+            KeepPose();
             if (_player.CurrentStateName == EPlayerState.Jump)
             {
                 Close("jumped");
@@ -394,6 +398,24 @@ namespace QuickSearch
                 Diagnostics.Debug(_usingItem ? "Using an item: the card stays open." : "Item used: hands back.");
             }
             return !_usingItem && Time.unscaledTime - _cardUsedAt > HandsGrace;
+        }
+
+        /// <summary>
+        /// With new hands (an item used, a weapon equipped) the game asks whether its inventory screen is up and, as
+        /// it isn't, takes them out of the looting pose. The card is still up, so put them back, as the loot screen has it.
+        /// </summary>
+        private void KeepPose()
+        {
+            if (!_inventoryFlagSet || _player.IsInventoryOpened || _player.HandsController == null || Time.unscaledTime < _poseCheckAt)
+            {
+                return;
+            }
+            _poseCheckAt = Time.unscaledTime + 0.5f;
+            _player.SetInventoryOpened(true);
+            if (Diagnostics.States)
+            {
+                Diagnostics.Debug("The hands had left the looting pose: put back.");
+            }
         }
 
         /// <summary>Escape, leaving, dying, and every other ordinary end. Restores everything.</summary>

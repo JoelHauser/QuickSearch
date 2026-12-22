@@ -1,7 +1,9 @@
 # Changelog
 
-## 2.0.0 (unreleased; same features as 0.4.13)
+## 2.0.0 (unreleased; same features as 0.4.14)
 
+- Changing a part or magazine of the weapon in your hands from the card can no longer leave your hands stuck: a change that hangs is finished after 8 seconds and logged.
+- Your hands stay in the looting pose after using an item or equipping a weapon with the card open.
 - Tab closes the card once it has come back from the inventory: Tab opens the inventory, Tab closes it, Tab closes the card. The hints on the card say so.
 - Clicking a button in the game's right-click menu (Discard) no longer also presses TAKE ALL behind it. Dropping a dragged item on the bar doesn't either.
 - The grid lines and boxes no longer flicker as the card moves.

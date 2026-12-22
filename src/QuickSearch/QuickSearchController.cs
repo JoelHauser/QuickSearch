@@ -430,6 +430,7 @@ namespace QuickSearch
                     _session = null;
                 }
             }
+            HandsWatch.Tick(_session?.Player);
 
             if (_panel != null)
             {
