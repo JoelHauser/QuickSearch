@@ -13,6 +13,7 @@ using EFT.UI.Screens;
 using QuickSearch.Compat;
 using QuickSearch.UI;
 using UnityEngine;
+using EftGrid = EFT.InventoryLogic.Grid;
 
 namespace QuickSearch
 {
@@ -24,9 +25,10 @@ namespace QuickSearch
     /// - searching: <see cref="IPlayerSearchController.SearchContents"/>, exactly as the loot
     ///   panel calls it when it opens an unsearched container. Durations, skills, the 2-second
     ///   opening and the discovery order are the game's;
-    /// - what is shown: only items the search controller reports as known
-    ///   (<see cref="ISearchController.IsItemKnown"/>). Nothing about an undiscovered item is
-    ///   read, not even how many there are;
+    /// - what is shown: what the loot screen's grid shows. Items the search controller reports
+    ///   as known (<see cref="ISearchController.IsItemKnown"/>) in full; the rest, once the
+    ///   opening is over, as grey blocks of their cell size, nothing more (GridItemView.UpdateInfo
+    ///   hides everything of an unsearched item but its grey background);
     /// - taking: the Ctrl+click sequence of the game's ItemView (quick find, CanExecute, discard
     ///   limits, RunNetworkTransaction, pickup sound), into the player's own equipment.
     ///
@@ -106,6 +108,25 @@ namespace QuickSearch
         /// <summary>How long the container must be out of view before the search stops, and back in view before it resumes.</summary>
         private const float AwayDelay = 0.3f;
         private const float BackDelay = 0.2f;
+        /// <summary>When the interact key went down on the open card; -1 when it isn't held (or the hold was used up).</summary>
+        private float _interactDownAt = -1f;
+
+        /// <summary>Take all is running: one take at a time, the next as soon as the last one lands.</summary>
+        private bool _takeAll;
+
+        /// <summary>Take all's bar: items there were when it started, items taken since, when it ended (-1: running or idle).</summary>
+        private int _takeAllTotal;
+        private int _takeAllDone;
+        private float _takeAllEndedAt = -1f;
+
+        /// <summary>A tap doesn't light the bar: it starts charging only after this much of the hold.</summary>
+        private const float ChargeDelay = 0.12f;
+
+        /// <summary>How long a finished take all keeps its bar full before it empties.</summary>
+        private const float FullHold = 0.6f;
+
+        private bool _pointerShown;
+
         private string _lastNotification;
         private float _lastNotificationAt;
 
@@ -147,6 +168,9 @@ namespace QuickSearch
         public bool IsInteractive => _state == State.Searching || _state == State.Complete;
 
         public bool IsFinished => _state == State.Finished;
+
+        /// <summary>The card is in front of the player and the hands are in the inventory pose (not turned away).</summary>
+        public bool InLootingPose => IsInteractive && !_away;
 
         /// <summary>The card is on screen. Away from it, take and select do nothing (Escape and Tab still work).</summary>
         private bool CardInView => _panel == null || _panel.IsVisible;
@@ -271,10 +295,20 @@ namespace QuickSearch
             UpdateFacing();
             UpdateSearchChain();
 
+            if (Settings.Style.Value != _style)
+            {
+                // Card style changed in F12 with the card open: redraw in the new style.
+                _dirty = true;
+            }
             if (_dirty)
             {
                 Refresh();
             }
+
+            UpdateHold();
+            UpdateTakeAll();
+            UpdateFill();
+            UpdatePointer();
 
             if (Settings.CloseWhenEmpty.Value)
             {
@@ -400,6 +434,15 @@ namespace QuickSearch
 
         private void Detach()
         {
+            _takeAll = false;
+            _interactDownAt = -1f;
+            CancelDrag();
+            if (_pointerShown)
+            {
+                _pointerShown = false;
+                _panel?.ShowPointer(false);
+            }
+            _panel?.HideTooltip();
             foreach (Action unsubscribe in _unsubscribe)
             {
                 Try(unsubscribe, "unsubscribe");
@@ -587,57 +630,125 @@ namespace QuickSearch
             _dirty = false;
             _rows.Clear();
 
-            int firstItemRow = -1;
+            bool anyRows = false;
+            _style = Settings.Style.Value;
+            bool gridStyle = _style == CardStyle.Grid;
             foreach (ContainerSection section in _display)
             {
                 bool searching = IsSearching(section);
                 bool searched = _searcher.IsSearched(section.Item);
                 bool unknown = searched && _searcher.ContainsUnknownItems(section.Item);
 
-                CollectKnownItems(section);
+                int known = CollectItems(section);
                 if (section.Label != null)
                 {
-                    _rows.Add(PanelRow.Heading(section, section.Label, SectionState(searching, searched, unknown, _itemsBuffer.Count)));
+                    _rows.Add(PanelRow.Heading(section, section.Label, SectionState(searching, searched, unknown, known)));
                 }
-                foreach (Item item in _itemsBuffer)
+                if (gridStyle && section.Item is CompoundItem compound && compound.Grids != null && compound.Grids.Length > 0)
                 {
-                    if (firstItemRow < 0)
+                    anyRows |= AddGrids(section, compound, searched);
+                }
+                else
+                {
+                    foreach (Item item in _itemsBuffer)
                     {
-                        firstItemRow = _rows.Count;
+                        anyRows = true;
+                        _rows.Add(ItemRow(section, item));
                     }
-                    _rows.Add(PanelRow.ForItem(section, item, item == _transferring));
                 }
-                if (searching)
+                if (searching && !searched && !(gridStyle && _display.Count > 1))
                 {
+                    // The 2-second opening: the game covers the grid with its loader until then.
                     _rows.Add(PanelRow.Pending(section));
                 }
             }
 
             bool running = AnyRunning();
-            if (firstItemRow < 0 && !running)
+            if (!anyRows && !running)
             {
                 _rows.Add(PanelRow.Empty(Paused ? "Search stopped" : _display.Count > 1 ? "Nothing found" : "Empty"));
             }
 
             ResolveSelection();
             _panel?.SetRows(_rows, _selectedIndex, HeaderStatus(), running);
+            _panel?.SetTakeAll(HasAnyItems(), _takeAll);
         }
 
-        private void CollectKnownItems(ContainerSection section)
+        private PanelRow ItemRow(ContainerSection section, Item item)
+        {
+            if (!_searcher.IsItemKnown(item))
+            {
+                return PanelRow.ForUnknown(section, item);
+            }
+            PanelRow row = PanelRow.ForItem(section, item, item == _transferring);
+            row.Examined = Examined(item);
+            long started = FrameCost.Now();
+            row.Value = ItemValues.For(item, _inventory, row.Examined);
+            FrameCost.Values += FrameCost.Now() - started;
+            return row;
+        }
+
+        /// <summary>
+        /// Grid style: each of the container's grids as the loot screen draws it, its items at their
+        /// places, in reading order (top row first, left to right) so the wheel moves across the grid
+        /// the way the eye does. Before the opening ends the grids show empty, as the game covers them.
+        /// </summary>
+        private bool AddGrids(ContainerSection section, CompoundItem compound, bool searched)
+        {
+            bool any = false;
+            for (int g = 0; g < compound.Grids.Length; g++)
+            {
+                EftGrid grid = compound.Grids[g];
+                if (grid == null)
+                {
+                    continue;
+                }
+                _rows.Add(PanelRow.ForGrid(section, g, grid.GridWidth, grid.GridHeight));
+                if (!searched)
+                {
+                    continue;
+                }
+                _placed.Clear();
+                foreach (KeyValuePair<Item, LocationInGrid> pair in grid.ContainedItems)
+                {
+                    _placed.Add(pair);
+                }
+                _placed.Sort((a, b) => a.Value.y != b.Value.y ? a.Value.y.CompareTo(b.Value.y) : a.Value.x.CompareTo(b.Value.x));
+                foreach (KeyValuePair<Item, LocationInGrid> pair in _placed)
+                {
+                    any = true;
+                    _rows.Add(ItemRow(section, pair.Key).At(pair.Value));
+                }
+            }
+            return any;
+        }
+
+        private readonly List<KeyValuePair<Item, LocationInGrid>> _placed = new List<KeyValuePair<Item, LocationInGrid>>();
+        private CardStyle _style;
+
+        /// <summary>
+        /// Every item in the container, in the game's own order (the order the search finds them),
+        /// as the loot screen's grid shows them once the opening is over: found items in full,
+        /// the rest as grey blocks of their size. Before the opening ends, nothing (the game covers
+        /// the grid then). Returns how many are known.
+        /// </summary>
+        private int CollectItems(ContainerSection section)
         {
             _itemsBuffer.Clear();
             if (!_searcher.IsSearched(section.Item))
             {
-                return;
+                return 0;
             }
+            int known = 0;
             foreach (Item item in section.Item.GetFirstLevelItems())
             {
-                // Known items only. Nothing about an undiscovered item is read here.
+                _itemsBuffer.Add(item);
                 if (_searcher.IsItemKnown(item))
                 {
-                    _itemsBuffer.Add(item);
+                    known++;
                 }
             }
+            return known;
         }
 
         private static string SectionState(bool searching, bool searched, bool unknown, int count)
@@ -692,6 +803,11 @@ namespace QuickSearch
                 _keys.Add(row.Item);
             }
             _selectedIndex = SelectionMath.Resolve(_selectable, _keys, _selected, _selectedIndex);
+            if (_pointerShown && _selected == null)
+            {
+                // The pointer is up over no item: leave nothing highlighted (it picks what it is over).
+                _selectedIndex = -1;
+            }
             _selected = _selectedIndex >= 0 ? _rows[_selectedIndex].Item : null;
         }
 
@@ -735,6 +851,137 @@ namespace QuickSearch
         /// no other side. UI Fixes and other mods that change quick moves patch the game call
         /// used here, so their rules apply unchanged.
         /// </summary>
+        /// <summary>
+        /// Interact went down on the open card. A tap (released before the take-all hold time)
+        /// takes the highlighted item on release; holding takes everything found so far.
+        /// </summary>
+        public void InteractDown()
+        {
+            if (!IsInteractive || !CardInView)
+            {
+                return;
+            }
+            if (_awaitingResume)
+            {
+                // "Resume by itself" is off: this press carries on the search, the next one takes.
+                ResumeSearches("interact pressed");
+                return;
+            }
+            if (Settings.TakeAllHold.Value <= 0f)
+            {
+                // Holding is turned off: take at once, as the first builds did.
+                TakeSelected();
+                return;
+            }
+            if (_interactDownAt < 0f)
+            {
+                _interactDownAt = Time.unscaledTime;
+            }
+        }
+
+        public void InteractUp()
+        {
+            if (_interactDownAt < 0f)
+            {
+                return;
+            }
+            _interactDownAt = -1f;
+            TakeSelected();
+        }
+
+        private void UpdateHold()
+        {
+            if (_interactDownAt >= 0f && Time.unscaledTime - _interactDownAt >= Settings.TakeAllHold.Value)
+            {
+                _interactDownAt = -1f;
+                StartTakeAll("interact held");
+            }
+        }
+
+        /// <summary>Takes every found item, top to bottom, one transaction at a time through the same game call as a single take.</summary>
+        public void StartTakeAll(string why)
+        {
+            if (!IsInteractive || !CardInView || !HasAnyItems())
+            {
+                return;
+            }
+            _takeAll = true;
+            _takeAllTotal = 0;
+            foreach (PanelRow row in _rows)
+            {
+                if (row.Kind == PanelRow.RowKind.Item)
+                {
+                    _takeAllTotal++;
+                }
+            }
+            _takeAllDone = 0;
+            _takeAllEndedAt = -1f;
+            if (Diagnostics.Transfers)
+            {
+                Diagnostics.Debug("Take all (" + why + ").");
+            }
+        }
+
+        private void UpdateTakeAll()
+        {
+            if (!_takeAll || _transferring != null || _dirty)
+            {
+                return;
+            }
+            if (!IsInteractive || !CardInView)
+            {
+                // Turned away: take all waits; it carries on when the card is back in view.
+                return;
+            }
+            foreach (PanelRow row in _rows)
+            {
+                if (row.Kind == PanelRow.RowKind.Item && row.Item != null)
+                {
+                    if (!TryTake(row.Item))
+                    {
+                        // Full, or the game refused: stop here, as a player would.
+                        EndTakeAll();
+                    }
+                    return;
+                }
+            }
+            EndTakeAll();
+        }
+
+        private void EndTakeAll()
+        {
+            _takeAll = false;
+            _takeAllEndedAt = Time.unscaledTime;
+        }
+
+        /// <summary>The TAKE ALL bar: charging while interact is held, then filling as items land.</summary>
+        private void UpdateFill()
+        {
+            if (_panel == null)
+            {
+                return;
+            }
+            float charge = 0f;
+            float hold = Settings.TakeAllHold.Value;
+            if (_interactDownAt >= 0f && hold > ChargeDelay)
+            {
+                charge = (Time.unscaledTime - _interactDownAt - ChargeDelay) / (hold - ChargeDelay);
+            }
+            float progress = 0f;
+            if (_takeAllTotal > 0)
+            {
+                if (_takeAllEndedAt >= 0f && Time.unscaledTime - _takeAllEndedAt > FullHold)
+                {
+                    _takeAllTotal = 0;
+                }
+                else
+                {
+                    progress = Mathf.Max(0.02f, (float)_takeAllDone / _takeAllTotal);
+                }
+            }
+            _panel.SetTakeAllFill(charge, progress);
+        }
+
         public void TakeSelected()
         {
             if (!IsInteractive)
@@ -751,18 +998,336 @@ namespace QuickSearch
                 // Turned away from the container: nothing is taken that the player cannot see.
                 return;
             }
-            if (_awaitingResume)
-            {
-                // "Resume by itself" is off: this press carries on the search, the next one takes.
-                ResumeSearches("interact pressed");
-                return;
-            }
             Item item = _selected;
             if (item == null || !IsShownAndKnown(item))
             {
                 return;
             }
+            TryTake(item);
+        }
 
+        // ------------------------------------------------------------------ mouse pointer
+
+        /// <summary>The pointer key is held over a card in view: the mouse drives the card's pointer, not the view.</summary>
+        public bool PointerActive => _pointerShown && IsInteractive;
+
+        private void UpdatePointer()
+        {
+            // Read once a frame here; the input hooks use the cached result.
+            bool active = IsInteractive && CardInView && Settings.PointerKey.Value.IsPressed();
+            if (active != _pointerShown)
+            {
+                _pointerShown = active;
+                _panel?.ShowPointer(active);
+                if (!active)
+                {
+                    CancelDrag();
+                    _panel?.HideTooltip();
+                    // Back to the wheel: the highlight comes back on an item.
+                    ResolveSelection();
+                    _panel?.SetSelection(_selectedIndex, instant: true);
+                }
+            }
+            if (!active || _panel == null)
+            {
+                return;
+            }
+            int hit = _panel.PointerTarget(out bool onTakeAll);
+            bool onItem = hit >= 0 && hit < _selectable.Count && _selectable[hit];
+            int wanted = onItem ? hit : -1;
+            if (wanted != _selectedIndex)
+            {
+                // With the pointer, the highlight is simply what is under it: it jumps there at once
+                // and goes when the pointer leaves the items (so a taken item's place doesn't
+                // hand the highlight to some other item across the grid).
+                _selectedIndex = wanted;
+                _selected = onItem ? _rows[hit].Item : null;
+                _panel.SetSelection(wanted, instant: true);
+                if (onItem && Settings.HoverTooltips.Value)
+                {
+                    _panel.ShowTooltip(TooltipText(_selected));
+                }
+                else
+                {
+                    _panel.HideTooltip();
+                }
+            }
+            UpdateMouseButtons(hit, onItem, onTakeAll);
+        }
+
+        // ------------------------------------------------------------------ mouse buttons, drag and drop
+
+        /// <summary>Pixels the mouse must move with the button down before a press becomes a drag.</summary>
+        private const float DragThreshold = 6f;
+
+        private int _pressRow = -1;
+        private bool _pressTakeAll;
+        private Vector3 _pressAt;
+        private Item _dragItem;
+        private bool _dragRotated;
+        private int _grabX;
+        private int _grabY;
+        private DefaultItemContext _dragBase;
+        private DragItemContext _dragContext;
+        private string _lastDropKey;
+
+        /// <summary>
+        /// Left button, as on the loot screen: a click takes the item (or presses TAKE ALL); pressing
+        /// on an item and moving picks it up, and letting go drops it where the cursor is.
+        /// </summary>
+        private void UpdateMouseButtons(int hit, bool onItem, bool onTakeAll)
+        {
+            if (Input.GetMouseButtonDown(0))
+            {
+                _pressRow = onItem ? hit : -1;
+                _pressTakeAll = onTakeAll;
+                _pressAt = Input.mousePosition;
+            }
+            if (_dragItem == null && _pressRow >= 0 && Input.GetMouseButton(0)
+                && (Input.mousePosition - _pressAt).sqrMagnitude > DragThreshold * DragThreshold)
+            {
+                StartDrag(_pressRow);
+            }
+            if (_dragItem != null)
+            {
+                _panel.MoveDrag();
+                ShowDropTarget(hit, onItem);
+            }
+            if (Input.GetMouseButtonUp(0))
+            {
+                if (_dragItem != null)
+                {
+                    Drop(hit, onItem);
+                }
+                else if (_pressTakeAll && onTakeAll)
+                {
+                    StartTakeAll("TAKE ALL clicked");
+                }
+                else if (_pressRow >= 0 && hit == _pressRow)
+                {
+                    TakeSelected();
+                }
+                _pressRow = -1;
+                _pressTakeAll = false;
+            }
+        }
+
+        private void StartDrag(int row)
+        {
+            Item item = _rows[row].Item;
+            if (item == null || !IsShownAndKnown(item) || _transferring != null)
+            {
+                _pressRow = -1;
+                return;
+            }
+            _dragItem = item;
+            _dragRotated = _rows[row].Rotated;
+            _dragBase = new DefaultItemContext(item, EItemViewType.Inventory);
+            _dragContext = new DragItemContext(_dragBase, _dragRotated ? ItemRotation.Vertical : ItemRotation.Horizontal);
+            _lastDropKey = null;
+            _panel.GrabCell(row, out _grabX, out _grabY);
+            _panel.BeginDrag(row);
+            _panel.HideTooltip();
+            Try(() => Singleton<GUISounds>.Instance.PlayItemSound(item.ItemSound, EInventorySoundType.pickup), "play the pickup sound");
+        }
+
+        private void CancelDrag()
+        {
+            if (_dragItem != null)
+            {
+                _dragItem = null;
+                _panel?.EndDrag();
+            }
+            Try(() => _dragContext?.Dispose(), "dispose the drag");
+            Try(() => _dragBase?.Dispose(), "dispose the drag");
+            _dragContext = null;
+            _dragBase = null;
+            _lastDropKey = null;
+            _pressRow = -1;
+        }
+
+        /// <summary>What a drop here would do, worked out by the game (simulated), and lit green or red.</summary>
+        private void ShowDropTarget(int hit, bool onItem)
+        {
+            // Asked of the game only when the cursor moves to another item or cell.
+            int gx = -1;
+            int gy = -1;
+            int gridRow = onItem ? -1 : _panel.GridUnderCursor(out gx, out gy);
+            string key = onItem ? "i" + hit : gridRow < 0 ? "-" : "g" + gridRow + "," + gx + "," + gy;
+            if (key == _lastDropKey)
+            {
+                return;
+            }
+            _lastDropKey = key;
+            OperationResult operation = DropOperation(hit, onItem, out int targetRow, out int cellX, out int cellY, out IntVec2 size);
+            if (targetRow < 0)
+            {
+                _panel.HideDropTarget();
+                return;
+            }
+            bool ok = operation.Succeeded && _inventory.CanExecute(operation.Value);
+            _panel.ShowDropTarget(targetRow, cellX, cellY, size.X, size.Y, ok);
+        }
+
+        /// <summary>
+        /// The loot screen's drop (GridView.CanAccept / AcceptOnce): onto an item, the controller's
+        /// ExecutePossibleAction with that item (install a mod, merge a stack, put it in a container);
+        /// onto empty cells, the same call with that grid address. Simulated here; run on release.
+        /// </summary>
+        private OperationResult DropOperation(int hit, bool onItem, out int targetRow, out int cellX, out int cellY, out IntVec2 size)
+        {
+            targetRow = -1;
+            cellX = cellY = 0;
+            size = new IntVec2(1, 1);
+            Item item = _dragItem;
+            if (item == null)
+            {
+                return new StringError("Nothing dragged");
+            }
+            DragItemContext drag = _dragContext;
+            if (drag == null)
+            {
+                return new StringError("Nothing dragged");
+            }
+            if (onItem && hit >= 0)
+            {
+                Item target = _rows[hit].Item;
+                if (target == null || target == item)
+                {
+                    return new StringError("Same item");
+                }
+                targetRow = hit;
+                return _inventory.ExecutePossibleAction(drag, target, false, true);
+            }
+            int gridRow = _panel.GridUnderCursor(out int cx, out int cy);
+            if (gridRow < 0 || gridRow >= _rows.Count || _rows[gridRow].Kind != PanelRow.RowKind.Grid)
+            {
+                return new StringError("No target");
+            }
+            PanelRow model = _rows[gridRow];
+            if (!(model.Section?.Item is CompoundItem compound) || compound.Grids == null || model.GridIndex >= compound.Grids.Length)
+            {
+                return new StringError("No grid");
+            }
+            EftGrid grid = compound.Grids[model.GridIndex];
+            IntVec2 cells = item.CalculateCellSize();
+            int w = _dragRotated ? cells.Y : cells.X;
+            int h = _dragRotated ? cells.X : cells.Y;
+            cellX = Mathf.Clamp(cx - _grabX, 0, Mathf.Max(0, grid.GridWidth - w));
+            cellY = Mathf.Clamp(cy - _grabY, 0, Mathf.Max(0, grid.GridHeight - h));
+            size = new IntVec2(w, h);
+            targetRow = gridRow;
+            var location = new LocationInGrid(cellX, cellY, _dragRotated ? ItemRotation.Vertical : ItemRotation.Horizontal);
+            if (item.Parent != null && item.Parent.Container == grid && grid.GetItemLocation(item) == location)
+            {
+                return new StringError("Same place");
+            }
+            return _inventory.ExecutePossibleAction(drag, grid.CreateItemAddress(location), false, true);
+        }
+
+        private void Drop(int hit, bool onItem)
+        {
+            Item item = _dragItem;
+            if (item == null || !IsShownAndKnown(item) || _transferring != null)
+            {
+                CancelDrag();
+                return;
+            }
+            Item target = onItem && hit >= 0 ? _rows[hit].Item : null;
+
+            // Ammo onto a magazine loads it, as the loot screen's grid does (GridView.AcceptItem).
+            if (item is Ammo ammo && target is Magazine magazine && target != item)
+            {
+                int room = magazine.MaxCount - magazine.Count;
+                int count = Mathf.Min(ammo.StackObjectsCount, room);
+                if (count > 0)
+                {
+                    Try(() => _inventory.LoadMagazine(ammo, magazine, count).HandleExceptions(), "load the magazine");
+                    _dirty = true;
+                }
+                CancelDrag();
+                return;
+            }
+
+            OperationResult operation = DropOperation(hit, onItem, out int targetRow, out _, out _, out _);
+            CancelDrag();
+            if (targetRow < 0)
+            {
+                return;
+            }
+            if (operation.Failed)
+            {
+                if (operation.Error is InventoryError inventoryError)
+                {
+                    Notify(inventoryError.GetLocalizedDescription());
+                }
+                return;
+            }
+            if (!_inventory.CanExecute(operation.Value))
+            {
+                return;
+            }
+            if (operation.Value is IPossibleDestroyResult destroy && destroy.ItemsDestroyRequired)
+            {
+                Notify(new DiscardLimitsReachedError(item, destroy.ItemsToDestroy).GetLocalizedDescription());
+                return;
+            }
+            if (Diagnostics.Transfers)
+            {
+                Diagnostics.Debug("Dropping " + item + (target != null ? " onto " + target : " into a free cell") + ": " + operation.Value.GetType().Name + ".");
+            }
+            _transferring = item;
+            _transferStarted = Time.unscaledTime;
+            _inventory.RunNetworkTransaction(operation.Value, outcome =>
+            {
+                if (_transferring == item)
+                {
+                    _transferring = null;
+                }
+                _dirty = true;
+                if (outcome.Failed)
+                {
+                    if (Diagnostics.Transfers)
+                    {
+                        Diagnostics.Debug("Dropping " + item + " failed: " + outcome.Error);
+                    }
+                    Notify("Can't move item".Localized());
+                }
+            });
+            Try(() => Singleton<GUISounds>.Instance.PlayItemSound(item.ItemSound, EInventorySoundType.drop), "play the drop sound");
+        }
+        /// <summary>The loot screen's tooltip text for an item (GridItemView.ShowTooltip / GetItemName).</summary>
+        private string TooltipText(Item item)
+        {
+            if (item == null)
+            {
+                return string.Empty;
+            }
+            try
+            {
+                if (!Examined(item))
+                {
+                    return "Unknown item".Localized();
+                }
+                string text = Singleton<ItemFactory>.Instance.BriefItemName(item, item.Name.Localized());
+                if (item is SingleUseContainer)
+                {
+                    text = text + "\n\n<color=red>" + "UI/Inventory/CantUnpackInRaid".Localized() + "</color>";
+                }
+                return text;
+            }
+            catch (Exception)
+            {
+                return item.ShortName.Localized();
+            }
+        }
+
+        /// <summary>
+        /// One take through the game's Ctrl+click path. False when the game refused (no room,
+        /// discard limits): the reason is shown as the game shows it.
+        /// </summary>
+        private bool TryTake(Item item)
+        {
             OperationResult<IItemOperationResult> result = ItemManipulator.QuickFindAppropriatePlace(
                 item, _inventory, new CompoundItem[] { _inventory.Inventory.Equipment },
                 ItemManipulator.EMoveItemOrder.MoveToAnotherSide, simulate: true);
@@ -775,7 +1340,7 @@ namespace QuickSearch
                     Diagnostics.Debug("Could not take " + item + ": " + text);
                 }
                 Notify(text.Localized());
-                return;
+                return false;
             }
             if (!_inventory.CanExecute(result.Value))
             {
@@ -783,12 +1348,12 @@ namespace QuickSearch
                 {
                     Diagnostics.Debug("The game refused to move " + item + " now.");
                 }
-                return;
+                return false;
             }
             if (result.Value is IPossibleDestroyResult destroy && destroy.ItemsDestroyRequired)
             {
                 Notify(new DiscardLimitsReachedError(item, destroy.ItemsToDestroy).GetLocalizedDescription());
-                return;
+                return false;
             }
 
             _transferring = item;
@@ -806,8 +1371,16 @@ namespace QuickSearch
                     _transferring = null;
                 }
                 _dirty = true;
+                if (!outcome.Failed && _takeAllTotal > 0 && _takeAllEndedAt < 0f)
+                {
+                    _takeAllDone++;
+                }
                 if (outcome.Failed)
                 {
+                    if (_takeAll)
+                    {
+                        EndTakeAll();
+                    }
                     if (Diagnostics.Transfers)
                     {
                         Diagnostics.Debug("Taking " + item + " failed: " + outcome.Error);
@@ -816,6 +1389,20 @@ namespace QuickSearch
                 }
             });
             Try(() => Singleton<GUISounds>.Instance.PlayItemSound(sound, EInventorySoundType.pickup), "play the pickup sound");
+            return true;
+        }
+
+        /// <summary>The game's examined check for the player (unexamined items show as "???" with values hidden, as on the loot screen).</summary>
+        private bool Examined(Item item)
+        {
+            try
+            {
+                return _inventory.Examined(item);
+            }
+            catch (Exception)
+            {
+                return true;
+            }
         }
 
         private bool IsShownAndKnown(Item item)

@@ -43,6 +43,12 @@ namespace QuickSearch.UI
 
         private const float RecheckInterval = 0.2f;
 
+        /// <summary>The card's middle sits at least this far above the container's base, so a box or body on the floor doesn't put the card in the floor.</summary>
+        private const float MinLift = 0.6f;
+
+        /// <summary>...but never higher than this far below the eyes, so a crouching player still sees it ahead.</summary>
+        private const float BelowEye = 0.25f;
+
         private static readonly RaycastHit[] Hits = new RaycastHit[16];
 
         private readonly List<Collider> _colliders = new List<Collider>();
@@ -114,11 +120,11 @@ namespace QuickSearch.UI
                 // them: in plain sight, never in a wall.
                 Vector3 face = bounds.ClosestPoint(eye);
                 Vector3 toward = eye - face;
-                point = face + (toward.sqrMagnitude > 0.0001f ? toward.normalized * 0.08f : Vector3.zero);
+                point = Lift(face + (toward.sqrMagnitude > 0.0001f ? toward.normalized * 0.08f : Vector3.zero), bounds, eye);
             }
             else
             {
-                point = NearEdge(_side, bounds, right);
+                point = NearEdge(_side, bounds, right, eye);
             }
             side = _side;
             return true;
@@ -211,17 +217,29 @@ namespace QuickSearch.UI
             return v.sqrMagnitude > 0.0001f ? v.normalized : Vector3.right;
         }
 
-        private static Vector3 NearEdge(Side side, Bounds bounds, Vector3 right)
+        private static Vector3 NearEdge(Side side, Bounds bounds, Vector3 right, Vector3 eye)
         {
             Vector3 outward = Outward(side, right);
             Vector3 e = bounds.extents;
             float reach = Mathf.Abs(e.x * outward.x) + Mathf.Abs(e.y * outward.y) + Mathf.Abs(e.z * outward.z);
-            return bounds.center + outward * (reach + Gap);
+            Vector3 point = bounds.center + outward * (reach + Gap);
+            return side == Side.Above ? point : Lift(point, bounds, eye);
+        }
+
+        /// <summary>Raises a spot beside a low container (a weapon box or a body on the floor) to a height the card can hang at.</summary>
+        private static Vector3 Lift(Vector3 point, Bounds bounds, Vector3 eye)
+        {
+            float lowest = Mathf.Min(bounds.min.y + MinLift, eye.y - BelowEye);
+            if (point.y < lowest)
+            {
+                point.y = lowest;
+            }
+            return point;
         }
 
         private bool IsClear(Side side, Bounds bounds, Vector3 eye, Vector3 right)
         {
-            Vector3 near = NearEdge(side, bounds, right);
+            Vector3 near = NearEdge(side, bounds, right, eye);
             Vector3 far = near + Outward(side, right) * CardReach;
             return Unblocked(bounds.center, near) && Unblocked(near, far) && Unblocked(eye, near) && Unblocked(eye, far);
         }

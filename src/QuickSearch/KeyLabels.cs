@@ -32,13 +32,34 @@ namespace QuickSearch
             }
 
             var text = new StringBuilder(160);
-            Append(text, Key(bindings, EGameKey.Interact, "F"), "Take");
+            string interact = Key(bindings, EGameKey.Interact, "F");
+            Append(text, interact, "Take");
+            if (Settings.TakeAllHold.Value > 0f)
+            {
+                Append(text, "Hold " + interact, "Take all");
+            }
             // The wheel is read as the game's Next/Previous commands, whatever is bound to them;
             // shown as "Wheel" since that is what nearly everyone has there.
             Append(text, "Wheel", "Select");
+            string pointer = PointerKeyName();
+            if (pointer != null)
+            {
+                Append(text, pointer, "Mouse");
+            }
             Append(text, Key(bindings, EGameKey.Inventory, "Tab"), "Inventory");
             Append(text, Key(bindings, EGameKey.Escape, "Esc"), "Close");
             return text.ToString();
+        }
+
+        private static string PointerKeyName()
+        {
+            BepInEx.Configuration.KeyboardShortcut key = Settings.PointerKey.Value;
+            if (key.MainKey == UnityEngine.KeyCode.None)
+            {
+                return null;
+            }
+            string name = key.ToString();
+            return name.Replace("LeftAlt", "Alt").Replace("RightAlt", "Alt").Replace("LeftControl", "Ctrl").Replace("LeftShift", "Shift");
         }
 
         /// <summary>The interact key's name, for "F TO SEARCH".</summary>
@@ -62,7 +83,8 @@ namespace QuickSearch
             {
                 text.Append("   ");
             }
-            text.Append("<color=#D9D6CB>").Append(key).Append("</color> ").Append(action);
+            // Non-breaking spaces inside a pair: the hints wrap between pairs, never inside one.
+            text.Append("<color=#D9D6CB>").Append(key.Replace(' ', '\u00A0')).Append("</color>\u00A0").Append(action.Replace(' ', '\u00A0'));
         }
 
         private static string Key(IReadOnlyList<KeyGroup> bindings, EGameKey key, string fallback)

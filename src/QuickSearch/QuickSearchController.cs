@@ -118,9 +118,39 @@ namespace QuickSearch
             switch (command)
             {
                 case ECommand.BeginInteracting:
-                    session.TakeSelected();
+                    session.InteractDown();
                     result = InputNode.ETranslateResult.Block;
                     return true;
+                case ECommand.EndInteracting:
+                    // A tap takes on release; holding has already taken everything. The release
+                    // still goes on to the game, as in vanilla.
+                    session.InteractUp();
+                    return false;
+                case ECommand.ToggleShooting:
+                case ECommand.ToggleAlternativeShooting:
+                case ECommand.ReloadWeapon:
+                case ECommand.QuickReloadWeapon:
+                case ECommand.CheckAmmo:
+                case ECommand.CheckChamber:
+                case ECommand.CheckFireMode:
+                case ECommand.ExamineWeapon:
+                case ECommand.FoldStock:
+                    if (session.InLootingPose || session.PointerActive)
+                    {
+                        // Hands are in the inventory pose (as with the loot screen up): no aiming,
+                        // firing, reloading or weapon checks until the player looks away or closes.
+                        // Left click also belongs to the card pointer while it is up.
+                        result = InputNode.ETranslateResult.Block;
+                        return true;
+                    }
+                    return false;
+                case ECommand.EndShooting:
+                    if (session.PointerActive)
+                    {
+                        result = InputNode.ETranslateResult.Block;
+                        return true;
+                    }
+                    return false;
                 case ECommand.ScrollNext:
                     session.MoveSelection(Settings.InvertScroll.Value ? 1 : -1);
                     result = InputNode.ETranslateResult.Block;
@@ -142,6 +172,31 @@ namespace QuickSearch
             }
         }
 
+        /// <summary>From the TranslateAxes hook: while the card pointer is up, the mouse moves it instead of the view.</summary>
+        public static bool TryTakeLook(GamePlayerOwner owner, float[] axes)
+        {
+            QuickSearchSession session = _session;
+            if (session == null || axes == null || axes.Length < 6 || !Owns(owner) || !session.PointerActive)
+            {
+                return false;
+            }
+            // The game's axes (MoveInputTranslator.TranslateAxes): 0-1 walking, 2-3 turning with the
+            // mouse, 4-5 free look (Alt). While the cursor is up the mouse moves the cursor, not the
+            // view; walking is left alone.
+            axes[2] = 0f;
+            axes[3] = 0f;
+            axes[4] = 0f;
+            axes[5] = 0f;
+            return true;
+        }
+
+        /// <summary>From the ShouldLockCursor hook: the card pointer is up for this player.</summary>
+        public static bool WantsCursor(PlayerOwner owner)
+        {
+            QuickSearchSession session = _session;
+            return session != null && owner is GamePlayerOwner gamePlayerOwner && Owns(gamePlayerOwner) && session.PointerActive;
+        }
+
         public static void Tick()
         {
             if (_armedItem != null && Time.unscaledTime > _armedUntil)
@@ -156,6 +211,25 @@ namespace QuickSearch
             }
 
             QuickSearchSession session = _session;
+            if (_prewarmed && _panel == null)
+            {
+                // The last raid's UI (and the card with it) is gone: warm up again for this one.
+                _prewarmed = false;
+            }
+            if (session == null && !_prewarmed && _actionPanel != null)
+            {
+                // Build the card and its rows ahead of the first loot of the raid, a piece per frame,
+                // starting once the game has shown an interaction prompt (that gives the card its canvas).
+                try
+                {
+                    _prewarmed = _panel == null ? EnsurePanel() == null : _panel.PrewarmStep();
+                }
+                catch (Exception e)
+                {
+                    _prewarmed = true;
+                    Diagnostics.Debug("Card prewarm skipped: " + e.Message);
+                }
+            }
             if (session != null)
             {
                 try
@@ -169,6 +243,7 @@ namespace QuickSearch
                 }
                 if (session.IsFinished)
                 {
+                    FrameCost.Report();
                     _session = null;
                 }
             }
@@ -237,6 +312,8 @@ namespace QuickSearch
         /// The panel lives on the canvas of the game's interaction menu, so it scales with the
         /// game's UI. It is made once per raid's UI and goes when that UI is destroyed.
         /// </summary>
+        private static bool _prewarmed;
+
         private static QuickSearchPanel EnsurePanel()
         {
             if (_panel != null)

@@ -41,8 +41,8 @@ item transfers** on (F12 → Debugging), and keep `BepInEx/LogOutput.log` from e
 - [ ] Hold interact on a toolbox: opening animation, then the panel; no loot screen
 - [ ] Hold on a door, switch, exit, loose item or body: vanilla behaviour, no panel
 - [ ] Hold, then look away before the hold time: nothing happens
-- [ ] Items appear one at a time at normal search speed. "SEARCHING" while it runs, then "SEARCHED"
-- [ ] Nothing about undiscovered items is visible at any point
+- [ ] After the 2-second opening every item shows as a grey block of its size (no name, no count); blocks turn into items one at a time, top to bottom, at normal search speed. "SEARCHING" while it runs, then "SEARCHED"
+- [ ] Nothing about an unsearched item shows beyond its grey block (as in the loot screen grid); grey rows cannot be selected or taken
 - [ ] Releasing the key after opening takes nothing
 - [ ] Wheel moves the selection; new items appearing don't move it
 - [ ] Interact takes the selected item: pickup sound, item in inventory, row slides out, selection moves to the next

@@ -80,7 +80,7 @@ watches it through the game's own events.
   equipment.
 - **Event-driven list.** The list rebuilds only on `OnItemFound`, `OnItemSearched`,
   `SearchOperations.ItemsChanged`, and the shown containers' `AddItemEvent`/`RemoveItemEvent`, from
-  `GetFirstLevelItems()` filtered by `IsItemKnown`. `OnItemFound` alone isn't enough: it fires only
+  `GetFirstLevelItems()`: known items in full, unknown ones (after the opening, once `IsSearched`) as grey blocks of their cell size, as `GridItemView.UpdateInfo` draws an unsearched item. The row is keyed by the item, so found turns the grey row into the item in place. `OnItemSearched` fires when the opening ends (`SetItemAsSearched`), which is when the grey rows appear. `OnItemFound` alone isn't enough: it fires only
   on an item's first ever discovery.
 
 ### The Tab handover

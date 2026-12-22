@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using EFT;
 using EFT.InventoryLogic;
+using JsonType;
+using EFT.UI;
 using EFT.UI.DragAndDrop;
 using TMPro;
 using UnityEngine;
@@ -33,6 +35,22 @@ namespace QuickSearch.UI
         private static readonly Color SelectMark = new Color(0.86f, 0.84f, 0.75f, 0.95f);
         /// <summary>No box behind icons: each icon floats on its own row, clear of the next.</summary>
         private static readonly Color IconBack = new Color(1f, 1f, 1f, 0f);
+        /// <summary>An item not searched yet: the game's grid shows only a grey block of its size.</summary>
+        private static readonly Color UnknownBlock = new Color(0.44f, 0.45f, 0.42f, 0.55f);
+        /// <summary>Where a found item's row starts fading up from, so the reveal reads.</summary>
+        private const float RevealFrom = 0.2f;
+        // Grid style: the loot screen's look, a dark cell field with faint cell lines.
+        private static readonly Color CellField = new Color(0.05f, 0.055f, 0.055f, 0.6f);
+        private static readonly Color CellLine = new Color(1f, 1f, 1f, 0.09f);
+        private static readonly Color FrameColor = new Color(0.86f, 0.84f, 0.75f, 0.95f);
+        /// <summary>The game's grid item views tint the item's background colour to this alpha.</summary>
+        private const float ItemTintAlpha = 0.3019608f;
+        /// <summary>Close to the loot screen's own cells at the default card size.</summary>
+        private const float MaxCell = 52f;
+        private const float MinCell = 14f;
+        private const float GridGap = 6f;
+        /// <summary>The game's background for an unexamined item (Color32 0, 0, 0, 100).</summary>
+        private static readonly Color UnexaminedTint = new Color(0f, 0f, 0f, 100f / 255f);
         private static readonly Color Searching = new Color(0.80f, 0.75f, 0.56f, 1f);
         private static readonly Color Searched = new Color(0.62f, 0.67f, 0.53f, 1f);
         private static readonly Color Partly = new Color(0.76f, 0.68f, 0.50f, 1f);
@@ -46,7 +64,9 @@ namespace QuickSearch.UI
         private const float HeadingHeight = 22f;
         private const float PendingHeight = 20f;
         private const float EmptyHeight = 26f;
-        private const float FooterHeight = 22f;
+        /// <summary>The hints area: two lines of hints with padding above and below.</summary>
+        private const float FooterHeight = 42f;
+        private const float HintsPad = 7f;
         private const float IconWidth = 40f;
         private const float IconHeight = 24f;
 
@@ -77,6 +97,20 @@ namespace QuickSearch.UI
 
             public ItemIcon BoundIcon;
             public Action UnbindIcon;
+
+            /// <summary>Grid style: left edge and width inside the card; Width 0 means a full-width line.</summary>
+            public float X;
+            public float Width;
+
+            /// <summary>Grid rows only: the cells' backing and lines, made on first use.</summary>
+            public Image GridBack;
+
+            /// <summary>The game's own unsearched-item look, copied from its grid item template; made on first use.</summary>
+            public GameObject Unsearched;
+
+            /// <summary>Picked up by the mouse: drawn dimmed until dropped.</summary>
+            public bool Dragged;
+            public readonly List<Image> Lines = new List<Image>();
         }
 
         private RectTransform _rect;
@@ -114,6 +148,8 @@ namespace QuickSearch.UI
         private int _selectedIndex = -1;
         private float _selectionY;
         private float _selectionTargetY;
+        private float _selectionX;
+        private float _selectionTargetX;
         private bool _selectionVisible;
         private float _scroll;
         private float _targetScroll;
@@ -121,6 +157,28 @@ namespace QuickSearch.UI
         private float _viewportHeight;
         private float _barPhase;
         private bool _moving;
+        private float _cell;
+        private RectTransform _frame;
+        private Image _takeAllBack;
+        private TextMeshProUGUI _takeAllText;
+        private Image _takeAllFill;
+        private float _fillShown = -1f;
+        private bool _fillBright;
+        private static readonly Color TakeAllCharge = new Color(0.86f, 0.84f, 0.75f, 0.16f);
+        private static readonly Color TakeAllProgress = new Color(0.62f, 0.67f, 0.53f, 0.55f);
+        private bool _takeAllShown;
+        private bool _takeAllHover;
+        private RectTransform _pointer;
+        private Vector2 _pointerAt;
+        private Canvas _rootCanvas;
+        private readonly HashSet<object> _keep = new HashSet<object>();
+        /// <summary>The TAKE ALL bar and the space around it: a gap under the grid, the bar, a gap above the hints' rule.</summary>
+        private const float TakeAllBar = 20f;
+        private const float TakeAllAbove = 8f;
+        private const float TakeAllBelow = 10f;
+        private const float TakeAllHeight = TakeAllAbove + TakeAllBar + TakeAllBelow;
+        private static readonly Color TakeAllIdle = new Color(1f, 1f, 1f, 0.07f);
+        private static readonly Color TakeAllLit = new Color(0.86f, 0.84f, 0.75f, 0.28f);
 
         public static QuickSearchPanel Create(Transform parent, TMP_FontAsset font)
         {
@@ -130,6 +188,9 @@ namespace QuickSearch.UI
             }
             var root = new GameObject("QuickSearchPanel", typeof(RectTransform), typeof(CanvasGroup));
             root.transform.SetParent(parent, false);
+            // Its own canvas: the card moves a little every frame (it hangs in the world and floats),
+            // and a nested canvas keeps that from making Unity re-batch the game's whole HUD canvas.
+            root.AddComponent<Canvas>();
             QuickSearchPanel panel = root.AddComponent<QuickSearchPanel>();
             panel.Build(font != null ? font : TMP_Settings.defaultFontAsset);
             root.SetActive(false);
@@ -177,6 +238,9 @@ namespace QuickSearch.UI
 
             Image track = Fill(transform, "Track", Rule);
             _barTrack = track.rectTransform;
+            // The moving segment enters and leaves past the line's ends: clip it to the line so it
+            // never shows outside the card.
+            track.gameObject.AddComponent<RectMask2D>();
             TopRow(_barTrack, Pad, Pad, HeaderHeight - 5f, 1f);
             Image segment = Fill(_barTrack, "Segment", Bar);
             _barSegment = segment.rectTransform;
@@ -216,6 +280,18 @@ namespace QuickSearch.UI
             mark.rectTransform.sizeDelta = new Vector2(2f, 0f);
             selection.gameObject.SetActive(false);
 
+            // Grid style selection: an outline around the item's cells, drawn over the items.
+            var frame = new GameObject("Frame", typeof(RectTransform));
+            frame.transform.SetParent(_content, false);
+            _frame = (RectTransform)frame.transform;
+            _frame.anchorMin = _frame.anchorMax = new Vector2(0f, 1f);
+            _frame.pivot = new Vector2(0f, 1f);
+            Edge(_frame, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1.5f));
+            Edge(_frame, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 1.5f));
+            Edge(_frame, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(1.5f, 0f));
+            Edge(_frame, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(1.5f, 0f));
+            frame.SetActive(false);
+
             _footerRule = Fill(transform, "FooterRule", Rule);
             _footerRule.rectTransform.anchorMin = new Vector2(0f, 0f);
             _footerRule.rectTransform.anchorMax = new Vector2(1f, 0f);
@@ -223,13 +299,60 @@ namespace QuickSearch.UI
             _footerRule.rectTransform.sizeDelta = new Vector2(-2f * Pad, 1f);
             _footerRule.rectTransform.anchoredPosition = new Vector2(0f, FooterHeight);
 
-            _hints = Text(transform, "Hints", 9.5f, DimText, TextAlignmentOptions.MidlineLeft);
+            _hints = Text(transform, "Hints", 9f, DimText, TextAlignmentOptions.MidlineLeft);
+            _hints.lineSpacing = 12f;
             _hints.richText = true;
             _hints.rectTransform.anchorMin = new Vector2(0f, 0f);
             _hints.rectTransform.anchorMax = new Vector2(1f, 0f);
             _hints.rectTransform.pivot = new Vector2(0.5f, 0f);
-            _hints.rectTransform.sizeDelta = new Vector2(-2f * Pad, FooterHeight);
-            _hints.rectTransform.anchoredPosition = new Vector2(0f, 0f);
+            _hints.rectTransform.sizeDelta = new Vector2(-2f * Pad, FooterHeight - 2f * HintsPad);
+            _hints.rectTransform.anchoredPosition = new Vector2(0f, HintsPad);
+            _hints.enableWordWrapping = true;
+            _hints.alignment = TextAlignmentOptions.Center;
+            _hints.overflowMode = TextOverflowModes.Truncate;
+
+            // TAKE ALL: a quiet bar above the hints, pressed with the pointer (or by holding interact).
+            _takeAllBack = Fill(transform, "TakeAll", TakeAllIdle);
+            RectTransform take = _takeAllBack.rectTransform;
+            take.anchorMin = new Vector2(0f, 0f);
+            take.anchorMax = new Vector2(1f, 0f);
+            take.pivot = new Vector2(0.5f, 0f);
+            take.sizeDelta = new Vector2(-2f * Pad, TakeAllBar);
+            // The bar fills: dimly while interact is held towards take all, brightly as items are taken.
+            _takeAllFill = Fill(take, "Fill", TakeAllCharge);
+            RectTransform fill = _takeAllFill.rectTransform;
+            fill.anchorMin = new Vector2(0f, 0f);
+            fill.anchorMax = new Vector2(0f, 1f);
+            fill.pivot = new Vector2(0f, 0.5f);
+            fill.offsetMin = Vector2.zero;
+            fill.offsetMax = Vector2.zero;
+            _takeAllText = Text(take, "Label", 9.5f, TitleColor, TextAlignmentOptions.Center);
+            _takeAllText.characterSpacing = 2f;
+            _takeAllText.fontStyle = FontStyles.Bold;
+            Stretch(_takeAllText.rectTransform, 0f, 0f, 0f, 0f);
+            _takeAllBack.gameObject.SetActive(false);
+
+            // The mouse pointer: a small light diamond, drawn over everything on the card.
+            Image pointer = Fill(transform, "Pointer", FrameColor);
+            _pointer = pointer.rectTransform;
+            _pointer.anchorMin = _pointer.anchorMax = new Vector2(0f, 0.5f);
+            _pointer.pivot = new Vector2(0.5f, 0.5f);
+            _pointer.sizeDelta = new Vector2(7f, 7f);
+            _pointer.localRotation = Quaternion.Euler(0f, 0f, 45f);
+            Image pointerCore = Fill(_pointer, "Core", new Color(0f, 0f, 0f, 0.8f));
+            Stretch(pointerCore.rectTransform, 2f, 2f, 2f, 2f);
+            pointer.gameObject.SetActive(false);
+        }
+
+        private static void Edge(RectTransform parent, Vector2 min, Vector2 max, Vector2 size)
+        {
+            Image edge = Fill(parent, "Edge", FrameColor);
+            RectTransform rect = edge.rectTransform;
+            rect.anchorMin = min;
+            rect.anchorMax = max;
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = size;
+            rect.anchoredPosition = Vector2.zero;
         }
 
         private static Image Fill(Transform parent, string name, Color color)
@@ -328,9 +451,29 @@ namespace QuickSearch.UI
             return row;
         }
 
+        /// <summary>Rows built ahead of the first card, one per frame, so its opening doesn't build them all at once.</summary>
+        private const int PrewarmRows = 24;
+
+        /// <summary>Builds one pooled row. True once the pool is full. Called a frame at a time before any card opens.</summary>
+        public bool PrewarmStep()
+        {
+            if (_pool.Count + _active.Count >= PrewarmRows)
+            {
+                return true;
+            }
+            RowView row = NewRow();
+            Release(row);
+            return false;
+        }
+
         private void Release(RowView row)
         {
             UnbindIcon(row);
+            ResetLayout(row);
+            row.Dragged = false;
+            row.Kind = PanelRow.RowKind.Empty;
+            row.X = 0f;
+            row.Width = 0f;
             row.Item = null;
             row.Key = null;
             row.Removing = false;
@@ -395,15 +538,60 @@ namespace QuickSearch.UI
 
         public void SetRows(List<PanelRow> rows, int selectedIndex, string status, bool searching)
         {
+            long started = FrameCost.Now();
+            try
+            {
+                LayOut(rows, selectedIndex, status, searching);
+            }
+            finally
+            {
+                FrameCost.Rows += FrameCost.Now() - started;
+            }
+        }
+
+        private void LayOut(List<PanelRow> rows, int selectedIndex, string status, bool searching)
+        {
             _status.text = status;
             _status.color = status == "SEARCHING" ? Searching : status == "SEARCHED" ? Searched : Partly;
             _searching = searching;
             _barSegment.gameObject.SetActive(searching);
 
+            // One cell size for every grid in the card, so a group's grids line up: the widest grid
+            // fills the card's width, up to a comfortable cell.
+            int widest = 0;
+            int headings = 0;
+            foreach (PanelRow model in rows)
+            {
+                if (model.Kind == PanelRow.RowKind.Grid)
+                {
+                    widest = Mathf.Max(widest, model.GridWidth);
+                }
+                else if (model.Kind == PanelRow.RowKind.Heading)
+                {
+                    headings++;
+                }
+            }
+            // A group in grid style (cabinet drawers, a pair of jackets): each container is a small
+            // tile, its label above its grid, laid side by side and wrapping, like the furniture.
+            _tileMode = headings > 1 && widest > 0;
+            float maxCell = _tileMode ? TileMaxCell : MaxCell;
+            _cell = widest > 0 ? Mathf.Clamp(Mathf.Floor((Width - 2f * Pad) / widest), MinCell, maxCell) : 0f;
+            if (_tileMode)
+            {
+                PlanTiles(rows);
+            }
+
             bool transitions = Settings.Transitions.Value;
-            var keep = new HashSet<object>();
+            HashSet<object> keep = _keep;
+            keep.Clear();
             _order.Clear();
             float y = 4f;
+            bool inGrid = false;
+            float gridLeft = 0f;
+            float gridTop = 0f;
+            int tile = -1;
+            float tileGridY = 0f;
+            float tilesBottom = 4f;
             for (int i = 0; i < rows.Count; i++)
             {
                 PanelRow model = rows[i];
@@ -415,19 +603,96 @@ namespace QuickSearch.UI
                     row.Key = model.Key;
                     _active[model.Key] = row;
                 }
-                Configure(row, model);
 
-                row.TargetY = y;
+                bool placeInGrid = model.InGrid && inGrid;
+                bool placed = false;
+                if (_tileMode && model.Kind == PanelRow.RowKind.Heading)
+                {
+                    tile++;
+                    inGrid = false;
+                    row.X = _tileX[tile];
+                    row.Width = _tileW[tile];
+                    row.Height = TileHeading;
+                    row.TargetY = _tileY[tile];
+                    tileGridY = _tileY[tile] + TileHeading + 3f;
+                    tilesBottom = Mathf.Max(tilesBottom, _tileY[tile] + _tileH[tile]);
+                    placed = true;
+                }
+                else if (model.Kind == PanelRow.RowKind.Grid)
+                {
+                    inGrid = true;
+                    if (_tileMode && tile >= 0)
+                    {
+                        gridLeft = _tileX[tile] + Mathf.Round((_tileW[tile] - model.GridWidth * _cell) * 0.5f);
+                        gridTop = tileGridY;
+                        tileGridY += model.GridHeight * _cell + GridGap;
+                    }
+                    else
+                    {
+                        gridLeft = Mathf.Round((Width - model.GridWidth * _cell) * 0.5f);
+                        gridTop = y + 2f;
+                        y = gridTop + model.GridHeight * _cell + GridGap;
+                    }
+                    row.X = gridLeft;
+                    row.Width = model.GridWidth * _cell;
+                    row.Height = model.GridHeight * _cell;
+                    row.TargetY = gridTop;
+                    placed = true;
+                }
+                else if (placeInGrid)
+                {
+                    int w = model.Rotated ? model.Cells.Y : model.Cells.X;
+                    int h = model.Rotated ? model.Cells.X : model.Cells.Y;
+                    row.X = gridLeft + model.X * _cell;
+                    row.Width = Mathf.Max(1, w) * _cell;
+                    row.Height = Mathf.Max(1, h) * _cell;
+                    row.TargetY = gridTop + model.Y * _cell;
+                    placed = true;
+                }
+                else
+                {
+                    if (model.Kind == PanelRow.RowKind.Heading)
+                    {
+                        inGrid = false;
+                    }
+                    row.X = 0f;
+                    row.Width = 0f;
+                }
+
+                Configure(row, model, placeInGrid);
+
+                if (!placed)
+                {
+                    if (_tileMode)
+                    {
+                        // A line after the tiles ("Nothing found"): below all of them.
+                        y = Mathf.Max(y, tilesBottom + 4f);
+                    }
+                    row.TargetY = y;
+                    y += row.Height;
+                }
                 if (fresh)
                 {
-                    row.Y = transitions ? y + AppearOffset : y;
+                    row.Y = transitions ? row.TargetY + AppearOffset : row.TargetY;
                     row.Alpha = transitions ? 0f : 1f;
                 }
                 row.Removing = false;
                 _order.Add(row);
-                y += row.Height;
+            }
+            if (_tileMode)
+            {
+                y = Mathf.Max(y, tilesBottom);
             }
             _contentHeight = y + 4f;
+
+            // Cells behind items: grid rows go to the back of the list, in order.
+            for (int i = _order.Count - 1; i >= 0; i--)
+            {
+                if (_order[i].Kind == PanelRow.RowKind.Grid)
+                {
+                    _order[i].Root.transform.SetAsFirstSibling();
+                }
+            }
 
             foreach (KeyValuePair<object, RowView> pair in _active)
             {
@@ -453,7 +718,8 @@ namespace QuickSearch.UI
             _viewportHeight = Mathf.Min(_contentHeight, maxRows * ItemHeight + 8f);
             float footer = string.IsNullOrEmpty(_hints.text) || !_hints.gameObject.activeSelf ? 0f : FooterHeight;
             _viewport.sizeDelta = new Vector2(0f, _viewportHeight);
-            _rect.sizeDelta = new Vector2(Width, HeaderHeight + _viewportHeight + footer + 2f);
+            _rect.sizeDelta = new Vector2(Width, HeaderHeight + _viewportHeight + TakeAllSpace + footer + 2f);
+            LayoutTakeAll(footer);
 
             SetSelection(selectedIndex);
             if (!transitions)
@@ -468,28 +734,115 @@ namespace QuickSearch.UI
             _moving = true;
         }
 
-        public void SetSelection(int index)
+        // ---- group tiles (grid style, more than one container) ----------------------------
+        private const float TileMaxCell = 40f;
+        private const float TileHeading = 16f;
+        private const float TileGapX = 16f;
+        private const float TileGapY = 12f;
+        private bool _tileMode;
+        private readonly List<float> _tileX = new List<float>();
+        private readonly List<float> _tileY = new List<float>();
+        private readonly List<float> _tileW = new List<float>();
+        private readonly List<float> _tileH = new List<float>();
+
+        /// <summary>
+        /// Where each container's tile goes: its width is its widest grid, its height its label and
+        /// grids; tiles flow left to right and wrap, and each line of tiles is centred in the card.
+        /// </summary>
+        private void PlanTiles(List<PanelRow> rows)
+        {
+            _tileX.Clear();
+            _tileY.Clear();
+            _tileW.Clear();
+            _tileH.Clear();
+            for (int i = 0; i < rows.Count; i++)
+            {
+                if (rows[i].Kind != PanelRow.RowKind.Heading)
+                {
+                    continue;
+                }
+                float w = 0f;
+                float h = TileHeading + 3f;
+                int grids = 0;
+                for (int j = i + 1; j < rows.Count && rows[j].Kind != PanelRow.RowKind.Heading; j++)
+                {
+                    if (rows[j].Kind == PanelRow.RowKind.Grid)
+                    {
+                        w = Mathf.Max(w, rows[j].GridWidth * _cell);
+                        h += rows[j].GridHeight * _cell + (grids > 0 ? GridGap : 0f);
+                        grids++;
+                    }
+                }
+                _tileW.Add(Mathf.Max(w, 3f * _cell));
+                _tileH.Add(h);
+                _tileX.Add(0f);
+                _tileY.Add(0f);
+            }
+
+            float usable = Width - 2f * Pad;
+            float y = 4f;
+            int start = 0;
+            while (start < _tileW.Count)
+            {
+                float lineWidth = _tileW[start];
+                float lineHeight = _tileH[start];
+                int end = start + 1;
+                while (end < _tileW.Count && lineWidth + TileGapX + _tileW[end] <= usable)
+                {
+                    lineWidth += TileGapX + _tileW[end];
+                    lineHeight = Mathf.Max(lineHeight, _tileH[end]);
+                    end++;
+                }
+                float x = Pad + Mathf.Round((usable - lineWidth) * 0.5f);
+                for (int k = start; k < end; k++)
+                {
+                    _tileX[k] = x;
+                    _tileY[k] = y;
+                    x += _tileW[k] + TileGapX;
+                }
+                y += lineHeight + TileGapY;
+                start = end;
+            }
+        }
+
+        public void SetSelection(int index, bool instant = false)
         {
             _selectedIndex = index;
             _selectionVisible = index >= 0 && index < _order.Count && _order[index].Kind == PanelRow.RowKind.Item;
             if (!_selectionVisible)
             {
                 _selection.gameObject.SetActive(false);
+                _frame.gameObject.SetActive(false);
                 return;
             }
             RowView row = _order[index];
-            bool wasHidden = !_selection.gameObject.activeSelf;
+            bool framed = row.Width > 0f;
+            RectTransform marker = framed ? _frame : _selection;
+            bool wasHidden = !marker.gameObject.activeSelf;
             _selectionTargetY = row.TargetY;
-            if (wasHidden || !Settings.Transitions.Value)
+            _selectionTargetX = row.X;
+            if (wasHidden || instant || !Settings.Transitions.Value)
             {
                 _selectionY = _selectionTargetY;
+                _selectionX = _selectionTargetX;
             }
-            _selection.gameObject.SetActive(true);
-            _selection.SetAsFirstSibling();
+            _selection.gameObject.SetActive(!framed);
+            _frame.gameObject.SetActive(framed);
+            if (framed)
+            {
+                // In a grid: an outline around the item's cells, on top of the items.
+                _frame.sizeDelta = new Vector2(row.Width, row.Height);
+                _frame.anchoredPosition = new Vector2(_selectionX, -_selectionY);
+                _frame.SetAsLastSibling();
+            }
+            else
+            {
+                _selection.SetAsFirstSibling();
+            }
 
             // Keep the selected row, and the heading just above it, inside the visible window.
             float top = row.TargetY;
-            if (index > 0 && _order[index - 1].Kind == PanelRow.RowKind.Heading)
+            if (!framed && index > 0 && _order[index - 1].Kind == PanelRow.RowKind.Heading)
             {
                 top = _order[index - 1].TargetY;
             }
@@ -510,12 +863,417 @@ namespace QuickSearch.UI
             _moving = true;
         }
 
-        private void Configure(RowView row, PanelRow model)
+        // ------------------------------------------------------------------ take all, pointer
+
+        private float TakeAllSpace => _takeAllShown ? TakeAllHeight : 0f;
+
+        /// <summary>Shows the TAKE ALL bar while there is anything found to take; "TAKING" while it runs.</summary>
+        public void SetTakeAll(bool visible, bool running)
         {
+            _takeAllText.text = running ? "TAKING..." : "TAKE ALL";
+            if (visible == _takeAllShown)
+            {
+                return;
+            }
+            _takeAllShown = visible;
+            _takeAllBack.gameObject.SetActive(visible);
+            float footer = string.IsNullOrEmpty(_hints.text) || !_hints.gameObject.activeSelf ? 0f : FooterHeight;
+            _rect.sizeDelta = new Vector2(Width, HeaderHeight + _viewportHeight + TakeAllSpace + footer + 2f);
+            LayoutTakeAll(footer);
+        }
+
+        /// <summary>
+        /// How full the TAKE ALL bar is: <paramref name="progress"/> (items taken out of those there were)
+        /// while take all runs, else <paramref name="charge"/> (how far a held interact is towards it). 0-1.
+        /// </summary>
+        public void SetTakeAllFill(float charge, float progress)
+        {
+            bool bright = progress > 0f;
+            float amount = Mathf.Clamp01(bright ? progress : charge);
+            if (Mathf.Abs(amount - _fillShown) < 0.002f && bright == _fillBright)
+            {
+                return;
+            }
+            _fillShown = amount;
+            _fillBright = bright;
+            _takeAllFill.color = bright ? TakeAllProgress : TakeAllCharge;
+            _takeAllFill.rectTransform.anchorMax = new Vector2(amount, 1f);
+            _takeAllFill.enabled = amount > 0.001f;
+        }
+
+        private void LayoutTakeAll(float footer)
+        {
+            _takeAllBack.rectTransform.anchoredPosition = new Vector2(0f, footer + TakeAllBelow);
+        }
+
+        /// <summary>The game's own cursor is up over the card (see the ShouldLockCursor hook); nothing is drawn here.</summary>
+        public void ShowPointer(bool show)
+        {
+            _cursorUp = show;
+            SetTakeAllHover(false);
+        }
+
+        private bool _cursorUp;
+
+        /// <summary>The cursor in card units (x from the left edge, y up from the middle), from the real mouse position.</summary>
+        private bool CursorOnCard(out Vector2 local)
+        {
+            Camera uiCamera = _rootCanvas != null && _rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? _rootCanvas.worldCamera : null;
+            return RectTransformUtility.ScreenPointToLocalPointInRectangle(_rect, Input.mousePosition, uiCamera, out local);
+        }
+
+        /// <summary>The row index under the pointer (an item, in a grid or the list), or -1; and whether it is on TAKE ALL.</summary>
+        public int PointerTarget(out bool onTakeAll)
+        {
+            onTakeAll = false;
+            if (!_cursorUp || !CursorOnCard(out _pointerAt))
+            {
+                SetTakeAllHover(false);
+                return -1;
+            }
+            float height = _rect.sizeDelta.y;
+            float fromTop = height * 0.5f - _pointerAt.y;
+            float footer = string.IsNullOrEmpty(_hints.text) || !_hints.gameObject.activeSelf ? 0f : FooterHeight;
+            if (_takeAllShown)
+            {
+                float bottom = height - footer - TakeAllBelow;
+                onTakeAll = fromTop <= bottom && fromTop >= bottom - TakeAllBar
+                            && _pointerAt.x >= Pad && _pointerAt.x <= Width - Pad;
+            }
+            SetTakeAllHover(onTakeAll);
+            if (onTakeAll || fromTop < HeaderHeight || fromTop > HeaderHeight + _viewportHeight)
+            {
+                return -1;
+            }
+            float y = fromTop - HeaderHeight + _scroll;
+            float x = _pointerAt.x;
+            for (int i = 0; i < _order.Count; i++)
+            {
+                RowView row = _order[i];
+                if (row.Kind != PanelRow.RowKind.Item)
+                {
+                    continue;
+                }
+                float left = row.Width > 0f ? row.X : 0f;
+                float right = row.Width > 0f ? row.X + row.Width : Width;
+                if (x >= left && x < right && y >= row.Y && y < row.Y + row.Height)
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        private bool _tooltipShown;
+        private static bool _tooltipChecked;
+
+        /// <summary>The game's own item tooltip (the loot screen's), with its 0.6 s delay, at the card pointer.</summary>
+        public void ShowTooltip(string text)
+        {
+            try
+            {
+                SimpleTooltip tooltip = ItemUiContext.Instance != null ? ItemUiContext.Instance.Tooltip : null;
+                if (tooltip == null || string.IsNullOrEmpty(text))
+                {
+                    return;
+                }
+                tooltip.Show(text, null, 0.6f);
+                _tooltipShown = true;
+                if (!_tooltipChecked && Diagnostics.Enabled)
+                {
+                    _tooltipChecked = true;
+                    Canvas canvas = tooltip.GetComponentInParent<Canvas>();
+                    Diagnostics.Debug("Item tooltip: on canvas " + (canvas != null ? canvas.rootCanvas.name + (canvas.rootCanvas.isActiveAndEnabled ? " (active)" : " (INACTIVE)") : "none")
+                                      + ", parent " + (tooltip.transform.parent != null && tooltip.transform.parent.gameObject.activeInHierarchy ? "active" : "INACTIVE") + ".");
+                }
+            }
+            catch (Exception e)
+            {
+                Diagnostics.Debug("No item tooltip: " + e.Message);
+            }
+        }
+
+        public void HideTooltip()
+        {
+            if (!_tooltipShown)
+            {
+                return;
+            }
+            _tooltipShown = false;
+            try
+            {
+                SimpleTooltip tooltip = ItemUiContext.Instance != null ? ItemUiContext.Instance.Tooltip : null;
+                if (tooltip != null && tooltip.Displayed)
+                {
+                    tooltip.Close();
+                }
+            }
+            catch (Exception)
+            {
+                // The UI is going away with the raid; nothing to close.
+            }
+        }
+
+
+        // ------------------------------------------------------------------ drag and drop
+
+        private RectTransform _ghost;
+        private Image _ghostBack;
+        private Image _ghostIcon;
+        private Vector2 _grab;
+        private Image _drop;
+        private static readonly Color DropOk = new Color(0.45f, 0.75f, 0.35f, 0.35f);
+        private static readonly Color DropBad = new Color(0.80f, 0.25f, 0.20f, 0.35f);
+
+        /// <summary>The grid row and cell under the cursor (cells from the grid's top left), or -1.</summary>
+        public int GridUnderCursor(out int cellX, out int cellY)
+        {
+            cellX = cellY = -1;
+            if (!_cursorUp || _cell <= 0f || !CursorOnCard(out Vector2 local))
+            {
+                return -1;
+            }
+            float height = _rect.sizeDelta.y;
+            float fromTop = height * 0.5f - local.y;
+            if (fromTop < HeaderHeight || fromTop > HeaderHeight + _viewportHeight)
+            {
+                return -1;
+            }
+            float y = fromTop - HeaderHeight + _scroll;
+            for (int i = 0; i < _order.Count; i++)
+            {
+                RowView row = _order[i];
+                if (row.Kind == PanelRow.RowKind.Grid && local.x >= row.X && local.x < row.X + row.Width && y >= row.Y && y < row.Y + row.Height)
+                {
+                    cellX = Mathf.FloorToInt((local.x - row.X) / _cell);
+                    cellY = Mathf.FloorToInt((y - row.Y) / _cell);
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        /// <summary>The cell under the cursor inside an item row: how far into the item the player grabbed it.</summary>
+        public void GrabCell(int itemRow, out int cellX, out int cellY)
+        {
+            cellX = cellY = 0;
+            if (itemRow < 0 || itemRow >= _order.Count || _cell <= 0f || !CursorOnCard(out Vector2 local))
+            {
+                return;
+            }
+            RowView row = _order[itemRow];
+            float y = _rect.sizeDelta.y * 0.5f - local.y - HeaderHeight + _scroll;
+            cellX = Mathf.Clamp(Mathf.FloorToInt((local.x - row.X) / _cell), 0, Mathf.Max(0, Mathf.RoundToInt(row.Width / _cell) - 1));
+            cellY = Mathf.Clamp(Mathf.FloorToInt((y - row.Y) / _cell), 0, Mathf.Max(0, Mathf.RoundToInt(row.Height / _cell) - 1));
+        }
+
+        /// <summary>Picks the item up: a copy of its cells and icon follows the cursor, the item itself dims.</summary>
+        public void BeginDrag(int itemRow)
+        {
+            if (itemRow < 0 || itemRow >= _order.Count || !CursorOnCard(out Vector2 local))
+            {
+                return;
+            }
+            RowView row = _order[itemRow];
+            if (_ghost == null)
+            {
+                var go = new GameObject("Dragged", typeof(RectTransform));
+                go.transform.SetParent(transform, false);
+                _ghost = (RectTransform)go.transform;
+                _ghost.anchorMin = _ghost.anchorMax = new Vector2(0f, 0.5f);
+                _ghost.pivot = new Vector2(0f, 1f);
+                _ghostBack = Fill(_ghost, "Back", IconBack);
+                Stretch(_ghostBack.rectTransform, 0f, 0f, 0f, 0f);
+                _ghostIcon = Fill(_ghost, "Icon", Color.white);
+                _ghostIcon.preserveAspect = true;
+            }
+            _ghost.sizeDelta = new Vector2(row.Width, row.Height);
+            _ghostBack.color = row.IconBack.color;
+            _ghostIcon.sprite = row.Icon.sprite;
+            _ghostIcon.enabled = row.Icon.sprite != null;
+            RectTransform from = row.Icon.rectTransform;
+            RectTransform to = _ghostIcon.rectTransform;
+            to.anchorMin = from.anchorMin;
+            to.anchorMax = from.anchorMax;
+            to.pivot = from.pivot;
+            to.anchoredPosition = from.anchoredPosition;
+            to.sizeDelta = from.sizeDelta;
+            to.offsetMin = from.offsetMin;
+            to.offsetMax = from.offsetMax;
+            to.localRotation = from.localRotation;
+            Vector2 topLeft = ContentToLocal(new Vector2(row.X, row.Y));
+            _grab = local - topLeft;
+            _ghost.anchoredPosition = topLeft;
+            _ghost.gameObject.SetActive(true);
+            _ghost.SetAsLastSibling();
+            row.Dragged = true;
+            row.Group.alpha = row.Alpha * 0.35f;
+            _dragRow = row;
+        }
+
+        private RowView _dragRow;
+
+        public void MoveDrag()
+        {
+            if (_ghost != null && _ghost.gameObject.activeSelf && CursorOnCard(out Vector2 local))
+            {
+                _ghost.anchoredPosition = local - _grab;
+            }
+        }
+
+        public void EndDrag()
+        {
+            if (_ghost != null)
+            {
+                _ghost.gameObject.SetActive(false);
+            }
+            if (_dragRow != null)
+            {
+                _dragRow.Dragged = false;
+                _dragRow.Group.alpha = _dragRow.Alpha;
+                _dragRow = null;
+            }
+            HideDropTarget();
+        }
+
+        /// <summary>Lights where the drop would land: green if the game would accept it, red if not.</summary>
+        public void ShowDropTarget(int rowIndex, int cellX, int cellY, int width, int height, bool ok)
+        {
+            if (rowIndex < 0 || rowIndex >= _order.Count)
+            {
+                HideDropTarget();
+                return;
+            }
+            if (_drop == null)
+            {
+                _drop = Fill(_content, "Drop", DropOk);
+                RectTransform r = _drop.rectTransform;
+                r.anchorMin = r.anchorMax = new Vector2(0f, 1f);
+                r.pivot = new Vector2(0f, 1f);
+            }
+            RowView row = _order[rowIndex];
+            RectTransform rect = _drop.rectTransform;
+            if (row.Kind == PanelRow.RowKind.Grid)
+            {
+                rect.anchoredPosition = new Vector2(row.X + cellX * _cell, -(row.Y + cellY * _cell));
+                rect.sizeDelta = new Vector2(width * _cell, height * _cell);
+            }
+            else
+            {
+                rect.anchoredPosition = new Vector2(row.X, -row.Y);
+                rect.sizeDelta = new Vector2(row.Width, row.Height);
+            }
+            _drop.color = ok ? DropOk : DropBad;
+            _drop.gameObject.SetActive(true);
+            _drop.transform.SetAsLastSibling();
+        }
+
+        public void HideDropTarget()
+        {
+            if (_drop != null)
+            {
+                _drop.gameObject.SetActive(false);
+            }
+        }
+
+        private void SetTakeAllHover(bool hover)
+        {
+            if (hover == _takeAllHover)
+            {
+                return;
+            }
+            _takeAllHover = hover;
+            _takeAllBack.color = hover ? TakeAllLit : TakeAllIdle;
+        }
+
+        /// <summary>A point in the list's content (x from the left, y down from its top) in card units.</summary>
+        private Vector2 ContentToLocal(Vector2 content)
+        {
+            float half = _rect.sizeDelta.y * 0.5f;
+            return new Vector2(content.x, half - HeaderHeight - (content.y - _scroll));
+        }
+
+        /// <summary>Puts a pooled row back to the list layout before it is drawn as anything.</summary>
+        private static void ResetLayout(RowView row)
+        {
+            ResetIconBack(row);
+            RectTransform icon = row.Icon.rectTransform;
+            Stretch(icon, 2f, 2f, 1f, 1f);
+            icon.localRotation = Quaternion.identity;
+            row.Icon.color = Color.white;
+            if (row.GridBack != null)
+            {
+                row.GridBack.gameObject.SetActive(false);
+            }
+            if (row.Unsearched != null)
+            {
+                row.Unsearched.SetActive(false);
+            }
+            row.Underline.rectTransform.sizeDelta = new Vector2(-2f * Pad, 1f);
+            row.Left.gameObject.SetActive(true);
+            row.Left.alignment = TextAlignmentOptions.MidlineLeft;
+            row.Right.alignment = TextAlignmentOptions.MidlineRight;
+            row.Right.fontSize = 10.5f;
+        }
+
+        private void Configure(RowView row, PanelRow model, bool placeInGrid)
+        {
+            bool revealed = row.Kind == PanelRow.RowKind.Unknown && model.Kind == PanelRow.RowKind.Item;
+            ResetLayout(row);
             row.Kind = model.Kind;
             switch (model.Kind)
             {
+                case PanelRow.RowKind.Grid:
+                    UnbindIcon(row);
+                    row.Item = null;
+                    row.IconBack.gameObject.SetActive(false);
+                    row.Left.text = string.Empty;
+                    row.Right.gameObject.SetActive(false);
+                    row.Underline.gameObject.SetActive(false);
+                    DrawCells(row, model.GridWidth, model.GridHeight);
+                    return;
+
+                case PanelRow.RowKind.Unknown:
+                    if (!placeInGrid)
+                    {
+                        row.Height = ItemHeight;
+                    }
+                    UnbindIcon(row);
+                    row.Item = null;
+                    // A grey block of the item's size: in a grid, its own cells; in the list, fitted
+                    // into the icon box. No name, no count, no icon: nothing the game's grid wouldn't
+                    // show of it either.
+                    row.IconBack.gameObject.SetActive(true);
+                    // The game's own unsearched look when it can be had, else a plain grey block.
+                    row.IconBack.color = ShowUnsearched(row) ? Color.clear : UnknownBlock;
+                    if (placeInGrid)
+                    {
+                        FillCells(row.IconBack.rectTransform);
+                    }
+                    else
+                    {
+                        Vector2 block = BlockSize(model.Cells);
+                        row.IconBack.rectTransform.sizeDelta = block;
+                        row.IconBack.rectTransform.anchoredPosition = new Vector2(Pad + (IconWidth - block.x) * 0.5f, 0f);
+                    }
+                    row.Left.text = string.Empty;
+                    row.Right.text = string.Empty;
+                    row.Right.gameObject.SetActive(false);
+                    row.Underline.gameObject.SetActive(false);
+                    return;
+
                 case PanelRow.RowKind.Item:
+                    if (revealed && Settings.Transitions.Value)
+                    {
+                        // Found: the grey block gives way to the item, which fades up in place.
+                        row.Alpha = Mathf.Min(row.Alpha, RevealFrom);
+                        _moving = true;
+                    }
+                    if (placeInGrid)
+                    {
+                        ConfigureGridItem(row, model);
+                        return;
+                    }
                     row.Height = ItemHeight;
                     bool icons = Settings.ShowIcons.Value;
                     row.IconBack.gameObject.SetActive(icons);
@@ -525,7 +1283,6 @@ namespace QuickSearch.UI
                     row.Left.fontSize = 12f;
                     row.Left.characterSpacing = 0f;
                     row.Left.fontStyle = FontStyles.Normal;
-                    row.Left.alignment = TextAlignmentOptions.MidlineLeft;
                     row.Left.color = model.Busy ? DimText : TextColor;
                     row.Right.color = DimText;
                     row.Right.gameObject.SetActive(true);
@@ -534,18 +1291,40 @@ namespace QuickSearch.UI
                     {
                         UnbindIcon(row);
                         row.Item = model.Item;
-                        row.Left.text = ItemName(model.Item);
-                        if (icons)
-                        {
-                            BindIcon(row, model.Item);
-                        }
                     }
-                    else if (icons && row.BoundIcon == null)
+                    row.Left.text = model.Examined ? ItemName(model.Item) : "???";
+                    if (icons && row.BoundIcon == null)
                     {
                         BindIcon(row, model.Item);
                     }
-                    row.Right.text = ItemRight(model.Item);
-                    break;
+                    else if (!icons)
+                    {
+                        UnbindIcon(row);
+                    }
+                    row.Right.richText = true;
+                    row.Right.text = ItemRight(model);
+                    ShadeUnexamined(row, model.Examined, IconBack);
+                    return;
+
+                case PanelRow.RowKind.Heading when _tileMode:
+                    // A tile's label: the container's name, tinted by how far its search has got.
+                    UnbindIcon(row);
+                    row.Item = null;
+                    row.IconBack.gameObject.SetActive(false);
+                    Place(row.Left, 0f, 0f);
+                    row.Left.fontSize = 9.5f;
+                    row.Left.characterSpacing = 1.2f;
+                    row.Left.fontStyle = FontStyles.Bold;
+                    row.Left.alignment = TextAlignmentOptions.BottomLeft;
+                    row.Left.text = model.Text;
+                    row.Left.color = model.State == "SEARCHING" ? Searching
+                        : model.State == "SEARCHED" ? Searched
+                        : model.State == "PARTLY SEARCHED" ? Partly
+                        : HeadingText;
+                    row.Right.gameObject.SetActive(false);
+                    row.Underline.gameObject.SetActive(true);
+                    row.Underline.rectTransform.sizeDelta = new Vector2(0f, 1f);
+                    return;
 
                 case PanelRow.RowKind.Heading:
                     row.Height = HeadingHeight;
@@ -581,15 +1360,254 @@ namespace QuickSearch.UI
                     row.Left.fontSize = 11f;
                     row.Left.characterSpacing = 0.5f;
                     row.Left.fontStyle = FontStyles.Normal;
-                    row.Left.alignment = TextAlignmentOptions.MidlineLeft;
                     row.Left.color = DimText;
                     row.Left.text = model.Text;
                     row.Right.gameObject.SetActive(false);
                     row.Underline.gameObject.SetActive(false);
                     return;
             }
-            row.Right.alignment = TextAlignmentOptions.MidlineRight;
-            row.Right.fontSize = 10.5f;
+        }
+
+        /// <summary>
+        /// An item in a grid, the way the loot screen draws one: its cells tinted with the item's
+        /// own background colour at the game's alpha, the icon across them (turned with the item
+        /// when it lies rotated), the short name in the top right corner and the stack count in
+        /// the bottom right.
+        /// </summary>
+        private void ConfigureGridItem(RowView row, PanelRow model)
+        {
+            row.IconBack.gameObject.SetActive(true);
+            FillCells(row.IconBack.rectTransform);
+            row.IconBack.color = model.Examined ? ItemTint(model.Item) : UnexaminedTint;
+
+            if (row.Item != model.Item)
+            {
+                UnbindIcon(row);
+                row.Item = model.Item;
+            }
+            if (row.BoundIcon == null)
+            {
+                BindIcon(row, model.Item);
+            }
+            RectTransform icon = row.Icon.rectTransform;
+            if (model.Rotated)
+            {
+                icon.anchorMin = icon.anchorMax = new Vector2(0.5f, 0.5f);
+                icon.pivot = new Vector2(0.5f, 0.5f);
+                icon.anchoredPosition = Vector2.zero;
+                icon.sizeDelta = new Vector2(row.Height - 4f, row.Width - 4f);
+                icon.localRotation = ItemViewFactory.VerticalRotation;
+            }
+
+            Place(row.Left, 2f, 3f);
+            row.Left.alignment = TextAlignmentOptions.TopRight;
+            row.Left.fontSize = 8.5f;
+            row.Left.characterSpacing = 0f;
+            row.Left.fontStyle = FontStyles.Normal;
+            row.Left.color = model.Busy ? DimText : TextColor;
+            row.Left.text = model.Examined ? ShortName(model.Item) : "???";
+
+            // The loot screen's bottom-right value: stack count, ammo, uses, HP, durability.
+            string value = model.Value ?? string.Empty;
+            Place(row.Right, 2f, 3f);
+            row.Right.alignment = TextAlignmentOptions.BottomRight;
+            row.Right.fontSize = 9f;
+            row.Right.color = TextColor;
+            row.Right.richText = true;
+            row.Right.text = value;
+            row.Right.gameObject.SetActive(value.Length > 0);
+            row.Underline.gameObject.SetActive(false);
+            ShadeUnexamined(row, model.Examined, null);
+        }
+
+        private static GameObject _unsearchedSource;
+        private static bool _unsearchedLooked;
+
+        /// <summary>
+        /// The loot screen draws an item the search hasn't reached with one object of its grid item
+        /// template, GridItemView._unsearchedBackground (everything else of the view is switched off,
+        /// GridItemView.UpdateInfo). It is read from the template the game's UI pool loads
+        /// (Resources "Prefabs/UGUI/Layouts/grid_layout"); Unity hands back the asset already in
+        /// memory, so nothing is loaded and the game's caches are untouched.
+        /// </summary>
+        private static GameObject UnsearchedSource()
+        {
+            if (_unsearchedLooked)
+            {
+                return _unsearchedSource;
+            }
+            _unsearchedLooked = true;
+            try
+            {
+                GridItemView template = Resources.Load<ItemView>("Prefabs/UGUI/Layouts/grid_layout") as GridItemView;
+                if (template != null && template._unsearchedBackground != null)
+                {
+                    _unsearchedSource = template._unsearchedBackground.gameObject;
+                    if (Diagnostics.Enabled)
+                    {
+                        Diagnostics.Debug("Unsearched look from the game: " + Describe(_unsearchedSource.transform, 0));
+                    }
+                }
+                else
+                {
+                    Diagnostics.Debug("The game's unsearched look was not found; using a grey block.");
+                }
+            }
+            catch (Exception e)
+            {
+                Diagnostics.Debug("Could not read the game's unsearched look: " + e.Message);
+            }
+            return _unsearchedSource;
+        }
+
+        private static string Describe(Transform node, int depth)
+        {
+            var text = new System.Text.StringBuilder();
+            text.Append(node.name).Append(" [");
+            foreach (Component component in node.GetComponents<Component>())
+            {
+                if (component != null)
+                {
+                    text.Append(component.GetType().Name).Append(' ');
+                }
+            }
+            text.Append(']');
+            if (depth < 2)
+            {
+                for (int i = 0; i < node.childCount; i++)
+                {
+                    text.Append(" { ").Append(Describe(node.GetChild(i), depth + 1)).Append(" }");
+                }
+            }
+            return text.ToString();
+        }
+
+        /// <summary>Shows the game's unsearched look across the row's cells. False when it isn't available.</summary>
+        private static bool ShowUnsearched(RowView row)
+        {
+            if (row.Unsearched == null)
+            {
+                GameObject source = UnsearchedSource();
+                if (source == null)
+                {
+                    return false;
+                }
+                row.Unsearched = UnityEngine.Object.Instantiate(source, row.IconBack.transform, false);
+                row.Unsearched.name = "Unsearched";
+                // Looks only: nothing on the card takes clicks.
+                foreach (Graphic graphic in row.Unsearched.GetComponentsInChildren<Graphic>(true))
+                {
+                    graphic.raycastTarget = false;
+                }
+                if (row.Unsearched.transform is RectTransform rect)
+                {
+                    Stretch(rect, 0f, 0f, 0f, 0f);
+                    rect.localScale = Vector3.one;
+                    rect.localRotation = Quaternion.identity;
+                }
+            }
+            row.Unsearched.SetActive(true);
+            row.Unsearched.transform.SetAsFirstSibling();
+            return true;
+        }
+
+        /// <summary>The row's own rect, a pixel in from each cell edge so the cell lines show between items.</summary>
+        private static void FillCells(RectTransform rect)
+        {
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.offsetMin = new Vector2(1f, 1f);
+            rect.offsetMax = new Vector2(-1f, -1f);
+        }
+
+        /// <summary>A grid's cells: a dark field with a faint line at every cell edge.</summary>
+        private void DrawCells(RowView row, int width, int height)
+        {
+            if (row.GridBack == null)
+            {
+                row.GridBack = Fill(row.Root.transform, "Cells", CellField);
+                Stretch(row.GridBack.rectTransform, 0f, 0f, 0f, 0f);
+                row.GridBack.transform.SetAsFirstSibling();
+            }
+            row.GridBack.gameObject.SetActive(true);
+
+            int needed = width + 1 + height + 1;
+            while (row.Lines.Count < needed)
+            {
+                row.Lines.Add(Fill(row.GridBack.transform, "Line", CellLine));
+            }
+            int n = 0;
+            for (int i = 0; i <= width; i++, n++)
+            {
+                RectTransform line = row.Lines[n].rectTransform;
+                line.gameObject.SetActive(true);
+                line.anchorMin = new Vector2(0f, 0f);
+                line.anchorMax = new Vector2(0f, 1f);
+                line.pivot = new Vector2(0.5f, 0.5f);
+                line.sizeDelta = new Vector2(1f, 0f);
+                line.anchoredPosition = new Vector2(i * _cell, 0f);
+            }
+            for (int j = 0; j <= height; j++, n++)
+            {
+                RectTransform line = row.Lines[n].rectTransform;
+                line.gameObject.SetActive(true);
+                line.anchorMin = new Vector2(0f, 1f);
+                line.anchorMax = new Vector2(1f, 1f);
+                line.pivot = new Vector2(0.5f, 0.5f);
+                line.sizeDelta = new Vector2(0f, 1f);
+                line.anchoredPosition = new Vector2(0f, -j * _cell);
+            }
+            for (; n < row.Lines.Count; n++)
+            {
+                row.Lines[n].gameObject.SetActive(false);
+            }
+        }
+
+        private static Color ItemTint(Item item)
+        {
+            try
+            {
+                Color color = item.BackgroundColor.ToColor();
+                color.a = ItemTintAlpha;
+                return color;
+            }
+            catch (Exception)
+            {
+                return new Color(0.5f, 0.5f, 0.5f, ItemTintAlpha);
+            }
+        }
+
+        private static string ShortName(Item item)
+        {
+            try
+            {
+                string name = item.LocalizedShortName();
+                return string.IsNullOrEmpty(name) ? item.LocalizedName() : name;
+            }
+            catch (Exception)
+            {
+                return string.Empty;
+            }
+        }
+
+        /// <summary>The item's cells at a fixed cell size, shrunk to fit the icon box with its shape kept.</summary>
+        private static Vector2 BlockSize(IntVec2 cells)
+        {
+            float w = Mathf.Max(1, cells.X);
+            float h = Mathf.Max(1, cells.Y);
+            float cell = Mathf.Min(IconHeight, IconWidth / w, IconHeight / h);
+            return new Vector2(w * cell, h * cell);
+        }
+
+        private static void ResetIconBack(RowView row)
+        {
+            RectTransform back = row.IconBack.rectTransform;
+            row.IconBack.color = IconBack;
+            back.anchorMin = back.anchorMax = new Vector2(0f, 0.5f);
+            back.pivot = new Vector2(0f, 0.5f);
+            back.sizeDelta = new Vector2(IconWidth, IconHeight);
+            back.anchoredPosition = new Vector2(Pad, 0f);
         }
 
         private static void Place(TextMeshProUGUI text, float left, float right)
@@ -614,9 +1632,20 @@ namespace QuickSearch.UI
             }
         }
 
-        private static string ItemRight(Item item)
+        /// <summary>A darkened icon for an item the player hasn't examined, as the game draws one.</summary>
+        private static void ShadeUnexamined(RowView row, bool examined, Color? back)
         {
-            string quantity = Settings.ShowQuantities.Value && item.StackObjectsCount > 1 ? "x" + item.StackObjectsCount : null;
+            row.Icon.color = examined ? Color.white : new Color(0f, 0f, 0f, 0.75f);
+            if (back.HasValue)
+            {
+                row.IconBack.color = examined ? back.Value : UnexaminedTint;
+            }
+        }
+
+        private static string ItemRight(PanelRow model)
+        {
+            Item item = model.Item;
+            string quantity = Settings.ShowQuantities.Value && !string.IsNullOrEmpty(model.Value) ? model.Value : null;
             string size = null;
             if (Settings.ShowSizes.Value)
             {
@@ -638,7 +1667,9 @@ namespace QuickSearch.UI
         {
             try
             {
+                long started = FrameCost.Now();
                 ItemIcon icon = ItemViewFactory.LoadItemIcon(item);
+                FrameCost.Icons += FrameCost.Now() - started;
                 row.BoundIcon = icon;
                 ApplyIcon(row);
                 if (icon != null && icon.Changed != null)
@@ -681,7 +1712,9 @@ namespace QuickSearch.UI
                 return;
             }
 
+            long placing = FrameCost.Now();
             PlaceOnScreen();
+            FrameCost.Place += FrameCost.Now() - placing;
             float dt = Time.unscaledDeltaTime;
 
             if (_searching)
@@ -740,18 +1773,46 @@ namespace QuickSearch.UI
             if (_selectionVisible)
             {
                 _selectionTargetY = _order[_selectedIndex].TargetY;
+                _selectionTargetX = _order[_selectedIndex].X;
+                _selectionX = Approach(_selectionX, _selectionTargetX, MoveSpeed * 1.4f, dt, ref still);
                 _selectionY = Approach(_selectionY, _selectionTargetY, MoveSpeed * 1.4f, dt, ref still);
-                _selection.anchoredPosition = new Vector2(0f, -_selectionY);
+                PlaceMarker();
             }
 
             _moving = !still;
         }
 
+        /// <summary>The selection bar (list) or outline (grid) at its current animated height.</summary>
+        private void PlaceMarker()
+        {
+            _selection.anchoredPosition = new Vector2(0f, -_selectionY);
+            if (_selectionVisible && _selectedIndex >= 0 && _selectedIndex < _order.Count && _order[_selectedIndex].Width > 0f)
+            {
+                RowView row = _order[_selectedIndex];
+                _frame.sizeDelta = new Vector2(row.Width, row.Height);
+                _frame.anchoredPosition = new Vector2(_selectionX, -_selectionY);
+            }
+        }
+
         private static void Apply(RowView row)
         {
-            row.Rect.sizeDelta = new Vector2(0f, row.Height);
-            row.Rect.anchoredPosition = new Vector2(0f, -row.Y);
-            row.Group.alpha = row.Alpha;
+            if (row.Width > 0f)
+            {
+                // In a grid: its own cells, at its place.
+                row.Rect.anchorMin = row.Rect.anchorMax = new Vector2(0f, 1f);
+                row.Rect.pivot = new Vector2(0f, 1f);
+                row.Rect.sizeDelta = new Vector2(row.Width, row.Height);
+                row.Rect.anchoredPosition = new Vector2(row.X, -row.Y);
+            }
+            else
+            {
+                row.Rect.anchorMin = new Vector2(0f, 1f);
+                row.Rect.anchorMax = new Vector2(1f, 1f);
+                row.Rect.pivot = new Vector2(0.5f, 1f);
+                row.Rect.sizeDelta = new Vector2(0f, row.Height);
+                row.Rect.anchoredPosition = new Vector2(0f, -row.Y);
+            }
+            row.Group.alpha = row.Dragged ? row.Alpha * 0.35f : row.Alpha;
         }
 
         private void Snap()
@@ -770,7 +1831,8 @@ namespace QuickSearch.UI
             _scroll = _targetScroll;
             _content.anchoredPosition = new Vector2(0f, _scroll);
             _selectionY = _selectionTargetY;
-            _selection.anchoredPosition = new Vector2(0f, -_selectionY);
+            _selectionX = _selectionTargetX;
+            PlaceMarker();
         }
 
         private static float Approach(float value, float target, float speed, float dt, ref bool still)
@@ -806,28 +1868,40 @@ namespace QuickSearch.UI
             bool anchored = Settings.Placement.Value == CardPlacement.BesideContainer && _anchor != null;
             bool inView = true;
 
+            bool projected = false;
             if (anchored)
             {
                 Camera world = Camera.main;
-                inView = false;
-                if (_anchor.TryGetAnchor(world, out Vector3 point, out side))
+                // Shown while the container itself is in view; the card follows it, not the other way round.
+                inView = world != null && ContainerSeen(world);
+                if (world != null && _anchor.TryGetAnchor(world, out Vector3 point, out side))
                 {
                     Vector3 screen = world.WorldToScreenPoint(point);
-                    Canvas canvas = _rect.GetComponentInParent<Canvas>();
-                    Camera uiCamera = canvas != null && canvas.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay
-                        ? canvas.rootCanvas.worldCamera
+                    if (_rootCanvas == null)
+                    {
+                        Canvas own = _rect.GetComponentInParent<Canvas>();
+                        _rootCanvas = own != null ? own.rootCanvas : null;
+                    }
+                    Camera uiCamera = _rootCanvas != null && _rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay
+                        ? _rootCanvas.worldCamera
                         : null;
                     if (screen.z > 0.05f && RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, screen, uiCamera, out Vector2 local))
                     {
                         target = local - parent.rect.center;
                         // A touch larger up close, a touch smaller at arm's length, like a thing in the room.
                         distanceScale = Mathf.Clamp(0.9f / Mathf.Max(screen.z, 0.1f), 0.88f, 1.1f);
-                        inView = true;
+                        projected = true;
                     }
+                }
+                if (!projected)
+                {
+                    // Container in view but the spot beside it isn't (just behind the camera): stay put.
+                    target = _position;
+                    side = CardAnchor.Side.None;
                 }
             }
 
-            float scale = Settings.Scale.Value * distanceScale;
+            float scale = Settings.CardScale * distanceScale;
             float width = size.x * scale;
             float height = size.y * scale;
 
@@ -850,11 +1924,12 @@ namespace QuickSearch.UI
             Vector2 half = parent.rect.size * 0.5f;
             if (anchored)
             {
-                if (inView)
+                if (inView && projected)
                 {
-                    // Seen at all only while some of it is on screen.
-                    inView = target.x < half.x && target.x + width > -half.x
-                             && target.y - height * 0.5f < half.y && target.y + height * 0.5f > -half.y;
+                    // Big containers put the spot beside them far out to the side: while the
+                    // container is in view, the whole card is kept on screen.
+                    target.x = Mathf.Clamp(target.x, -half.x + 8f, Mathf.Max(-half.x + 8f, half.x - width - 8f));
+                    target.y = Mathf.Clamp(target.y, -half.y + height * 0.5f + 8f, Mathf.Max(-half.y + height * 0.5f + 8f, half.y - height * 0.5f - 8f));
                 }
                 if (Settings.Transitions.Value)
                 {
@@ -890,6 +1965,13 @@ namespace QuickSearch.UI
                 ? Mathf.MoveTowards(_visibility, visibility, Time.unscaledDeltaTime * 8f)
                 : visibility;
             _group.alpha = _alpha * _visibility;
+        }
+
+        /// <summary>The container's centre is on screen (a little margin either way).</summary>
+        private bool ContainerSeen(Camera camera)
+        {
+            Vector3 view = camera.WorldToViewportPoint(_anchor.Centre());
+            return view.z > 0f && view.x > -0.02f && view.x < 1.02f && view.y > -0.02f && view.y < 1.02f;
         }
 
         /// <summary>The card is on screen enough to read: input acts on it only then.</summary>

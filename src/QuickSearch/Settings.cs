@@ -1,4 +1,5 @@
 using BepInEx.Configuration;
+using UnityEngine;
 
 namespace QuickSearch
 {
@@ -6,6 +7,20 @@ namespace QuickSearch
     {
         BesideContainer,
         FixedOnScreen
+    }
+
+    internal enum CardSize
+    {
+        Small,
+        Medium,
+        Large,
+        ExtraLarge
+    }
+
+    internal enum CardStyle
+    {
+        Grid,
+        List
     }
 
     /// <summary>The F12 menu. Defaults give the intended experience straight after installing.</summary>
@@ -23,10 +38,11 @@ namespace QuickSearch
         public static ConfigEntry<bool> ResumeInterrupted;
 
         // Interface
+        public static ConfigEntry<CardStyle> Style;
         public static ConfigEntry<CardPlacement> Placement;
         public static ConfigEntry<int> OffsetX;
         public static ConfigEntry<int> OffsetY;
-        public static ConfigEntry<float> Scale;
+        public static ConfigEntry<CardSize> Size;
         public static ConfigEntry<float> Opacity;
         public static ConfigEntry<int> MaxRows;
         public static ConfigEntry<bool> ShowIcons;
@@ -42,6 +58,24 @@ namespace QuickSearch
         public static ConfigEntry<bool> WrapSelection;
         public static ConfigEntry<bool> InvertScroll;
         public static ConfigEntry<bool> SelectionSound;
+        public static ConfigEntry<float> TakeAllHold;
+        public static ConfigEntry<KeyboardShortcut> PointerKey;
+        public static ConfigEntry<bool> HoverTooltips;
+
+        /// <summary>The card's scale for the chosen size, on top of the game's own UI scale.</summary>
+        public static float CardScale
+        {
+            get
+            {
+                switch (Size.Value)
+                {
+                    case CardSize.Small: return 1f;
+                    case CardSize.Large: return 1.55f;
+                    case CardSize.ExtraLarge: return 1.85f;
+                    default: return 1.3f;
+                }
+            }
+        }
 
         // Compatibility
         public static ConfigEntry<bool> UseCabinetLooter;
@@ -65,13 +99,17 @@ namespace QuickSearch
                 "Hold the interact key on a loot container to search it without opening the inventory. "
                 + "A short press still opens the normal loot screen.", order--));
 
-            HoldMilliseconds = config.Bind(General, "Hold time (ms)", 350, Describe(
+            HoldMilliseconds = config.Bind(General, "Hold time (ms)", 150, Describe(
                 "How long the interact key must be held to start Quick Search. A shorter press opens "
                 + "the container normally.", order--, new AcceptableValueRange<int>(150, 1000)));
 
             ResumeInterrupted = config.Bind(General, "Continue interrupted searches", true, Describe(
                 "A container whose search was stopped before every item was found carries on searching "
                 + "when you Quick Search it again, at normal speed. Items already found stay found.", order--));
+
+            Style = config.Bind(Interface, "Card style", CardStyle.Grid, Describe(
+                "Grid: the container's own grid, as on the loot screen: items at their places and sizes, "
+                + "unsearched ones as grey blocks. List: one item per line. Changes at once, even with a card open.", order--));
 
             Placement = config.Bind(Interface, "Card placement", CardPlacement.BesideContainer, Describe(
                 "Beside container: the loot card hangs next to the container like an object in the room, on "
@@ -86,8 +124,9 @@ namespace QuickSearch
                 "With fixed placement: height of the card's centre above the centre of the screen.",
                 order--, new AcceptableValueRange<int>(-500, 500)));
 
-            Scale = config.Bind(Interface, "Panel scale", 1f, Describe(
-                "Size of the panel, on top of the game's own UI scale.", order--, new AcceptableValueRange<float>(0.75f, 1.5f)));
+            Size = config.Bind(Interface, "Card size", CardSize.Medium, Describe(
+                "How big the loot card is. Small is the size of the first builds; Medium is a third larger, "
+                + "Large about half again, Extra large nearly twice. Changes at once.", order--));
 
             Opacity = config.Bind(Interface, "Background opacity", 0.3f, Describe(
                 "How dark the tint behind the card is. 0 is fully clear: only the text and icons show, "
@@ -124,6 +163,17 @@ namespace QuickSearch
 
             SelectionSound = config.Bind(Interaction, "Selection sound", false, Describe(
                 "Play the game's quiet menu tick when the selection moves.", order--));
+
+            TakeAllHold = config.Bind(Interaction, "Take all: hold interact (s)", 0.5f, Describe(
+                "Hold the interact key this long on an open card to take every item found so far. A shorter press "
+                + "takes the highlighted item. 0 turns holding off (the TAKE ALL button still works).", order--, new AcceptableValueRange<float>(0f, 2f)));
+
+            PointerKey = config.Bind(Interaction, "Mouse pointer key", new KeyboardShortcut(KeyCode.LeftAlt), Describe(
+                "Hold to use the mouse on the card: the game's cursor appears and the mouse moves it instead of turning your "
+                + "view, hovering highlights an item, left click takes it or presses TAKE ALL. Shooting is blocked while held.", order--));
+
+            HoverTooltips = config.Bind(Interaction, "Item tooltips on hover", true, Describe(
+                "With the mouse pointer: hovering an item shows the game's own item tooltip, as on the loot screen.", order--));
 
             UseCabinetLooter = config.Bind(Compatibility, "Use Cabinet Looter groups", true, Describe(
                 "With Cabinet Looter installed, Quick Search shows the whole filing cabinet the way that mod groups it.", order--));

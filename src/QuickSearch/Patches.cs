@@ -56,6 +56,62 @@ namespace QuickSearch
                 prefix: new HarmonyMethod(typeof(Patches), nameof(SearchContentsPrefix)));
         }
 
+        /// <summary>6. GamePlayerOwner.TranslateAxes: the card's mouse pointer. Optional: without it the card works, the pointer doesn't.</summary>
+        public static void ApplyOptional(Harmony harmony)
+        {
+            MethodInfo axes = AccessTools.DeclaredMethod(typeof(GamePlayerOwner), nameof(GamePlayerOwner.TranslateAxes), new[] { typeof(float[]).MakeByRefType() });
+            if (axes == null)
+            {
+                Diagnostics.Error("GamePlayerOwner.TranslateAxes not found: the card's mouse pointer is off.");
+                return;
+            }
+            try
+            {
+                harmony.Patch(axes, prefix: new HarmonyMethod(typeof(Patches), nameof(AxesPrefix)));
+                MethodInfo cursor = AccessTools.DeclaredMethod(typeof(PlayerOwner), nameof(PlayerOwner.ShouldLockCursor), Type.EmptyTypes);
+                if (cursor != null)
+                {
+                    harmony.Patch(cursor, postfix: new HarmonyMethod(typeof(Patches), nameof(CursorPostfix)));
+                }
+                else
+                {
+                    Diagnostics.Error("PlayerOwner.ShouldLockCursor not found: no cursor on the card.");
+                }
+            }
+            catch (Exception e)
+            {
+                Diagnostics.Error("Could not hook the mouse for the card pointer; the card works without it: " + e);
+            }
+        }
+
+        /// <summary>While the card pointer is up, the player's input node asks for the cursor instead of a lock: the game shows its own cursor, as with the inventory open.</summary>
+        private static void CursorPostfix(PlayerOwner __instance, ref ECursorResult __result)
+        {
+            try
+            {
+                if (__result != ECursorResult.ShowCursor && QuickSearchController.WantsCursor(__instance))
+                {
+                    __result = ECursorResult.ShowCursor;
+                }
+            }
+            catch (Exception e)
+            {
+                Diagnostics.Error("Card cursor failed: " + e);
+            }
+        }
+
+        private static void AxesPrefix(GamePlayerOwner __instance, ref float[] axes)
+        {
+            try
+            {
+                QuickSearchController.TryTakeLook(__instance, axes);
+            }
+            catch (Exception e)
+            {
+                Diagnostics.Error("Card pointer input failed: " + e);
+            }
+        }
+
         private static MethodInfo Require(MethodInfo method)
         {
             if (method == null)

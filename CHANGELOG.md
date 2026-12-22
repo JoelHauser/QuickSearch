@@ -1,5 +1,70 @@
 # Changelog
 
+## 0.3.1 (unreleased, untested in game)
+
+- **Drag and drop** with the mouse (hold Alt): pick an item up and drop it onto another to attach it (a grip onto a handguard, a sight onto a rail), merge stacks or put it in a container; drop ammo on a magazine to load it; drop on empty cells to move it. The target lights green or red as the game would allow it, and the move goes through the game's own drop. A click without dragging still takes the item.
+
+## 0.3.0 (unreleased)
+
+- Mouse: holding Alt now brings up the game's own cursor, moving as smoothly as in the inventory; the drawn pointer and its speed/invert settings are gone. Item tooltips follow the cursor as on the loot screen.
+- Hold time defaults to 150 ms.
+- Cabinet Looter and Jacket Looter groups: each drawer or jacket is a small tile with its label above its grid, laid side by side and wrapping, instead of narrow grids stacked down a tall card.
+
+## 0.2.8 (unreleased)
+
+- **Item tooltips on hover** (F12, Interaction, on by default): with the mouse pointer, hovering an item shows the game's own item tooltip, as on the loot screen.
+
+## 0.2.7 (unreleased)
+
+- Diagnostics: with diagnostic logging on, a frame slower than 2 ms logs where its time went.
+
+## 0.2.6 (unreleased)
+
+- No aiming, firing, reloading or weapon checks while the card is in front of you (hands in the inventory pose), as with the loot screen. Turn away and they work again.
+- Mouse: the highlight is what the pointer is over and jumps there at once; taking an item no longer makes it snap to another item.
+
+## 0.2.5 (unreleased)
+
+- The moving search bar under the title stays on its line instead of running off the card.
+
+## 0.2.4 (unreleased, untested in game)
+
+- Unsearched items use the loot screen's own unsearched look (taken from the game's grid item at runtime) instead of a plain grey block.
+
+## 0.2.3 (unreleased)
+
+- Mouse pointer moved upside down; fixed.
+- The card and its rows are built ahead of time, a piece per frame, so the first loot of a raid no longer costs a 6 ms frame.
+
+## 0.2.2 (unreleased, untested in game)
+
+- More room at the bottom of the card: a gap under the grid, the TAKE ALL bar clear of the hints, the hints padded and spaced.
+
+## 0.2.1 (unreleased, untested in game)
+
+- Mouse pointer fixed: holding Alt took over walking instead of the mouse. It now reads mouse look and free look; walking works while it is held.
+- The TAKE ALL bar fills like a loading bar as items are taken, and charges up while interact is held.
+- Bigger grid cells (close to the loot screen's), a slimmer TAKE ALL bar, hints centred and never split inside a key/action pair.
+
+## 0.2.0 (unreleased, untested in game)
+
+- **Card size** setting: Small, Medium (default, a third larger than before), Large, Extra large.
+- Item values as on the loot screen: ammo in guns and magazines (with the game's magazine-check and Mag Drills rules), meds and food HP, key uses, armour durability, repair kits, stack counts. Unexamined items show as `???` with values hidden.
+- **Take all**: hold interact (0.5 s, adjustable) or press the TAKE ALL bar. Items go one at a time through the game's own move; it stops if your gear is full.
+- **Mouse pointer**: hold Left Alt (rebindable) to move a pointer on the card with the mouse instead of turning; hover selects, left click takes or presses TAKE ALL. Shooting is blocked while it's held.
+- Big containers no longer push the card off the edge of the screen: while the container is in view, the whole card stays on screen.
+- Performance: the card has its own canvas, so its gentle movement no longer re-batches the game's HUD each frame; no per-frame component lookups. With diagnostic logging on, each card logs its frame cost when it closes.
+- Grid is the default card style.
+
+## 0.1.2 (unreleased, untested in game)
+
+- New **Card style** setting (F12, Interface), default **Grid**: the card shows the container's own grid like the loot screen, with items at their places and sizes, tinted in their own colours, short names and stack counts, and unsearched items as grey blocks. The wheel moves an outline across the grid in reading order. **List** is the one-line-per-item card from 0.1.1. Switching applies at once, even with a card open.
+- The card no longer sits in the floor beside low containers (weapon boxes, bodies lying on the ground): it hangs at least 0.6 m above the container's base.
+
+## 0.1.1 (unreleased, untested in game)
+
+- Searching looks like the loot screen: once the container opens, every item shows as a grey block of its size, and each turns into the item as the search finds it, top to bottom.
+
 ## 0.1.0 (unreleased, untested in game)
 
 First build.
