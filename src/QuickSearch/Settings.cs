@@ -61,6 +61,7 @@ namespace QuickSearch
         public static ConfigEntry<bool> SelectionSound;
         public static ConfigEntry<float> TakeAllHold;
         public static ConfigEntry<KeyboardShortcut> PointerKey;
+        public static ConfigEntry<bool> PointerHold;
         public static ConfigEntry<bool> HoverTooltips;
 
         /// <summary>The card's scale for the chosen size, on top of the game's own UI scale.</summary>
@@ -171,8 +172,11 @@ namespace QuickSearch
                 + "takes the highlighted item. 0 turns holding off (the TAKE ALL button still works).", order--, new AcceptableValueRange<float>(0f, 2f)));
 
             PointerKey = config.Bind(Interaction, "Mouse pointer key", new KeyboardShortcut(KeyCode.LeftAlt), Describe(
-                "Hold to use the mouse on the card: the game's cursor appears and the mouse moves it instead of turning your "
+                "Press to use the mouse on the card (press again to look around): the game's cursor appears and the mouse moves it instead of turning your "
                 + "view, hovering highlights an item, left click takes it or presses TAKE ALL. Shooting is blocked while held.", order--));
+
+            PointerHold = config.Bind(Interaction, "Mouse pointer: hold instead of toggle", false, Describe(
+                "Off: press the mouse pointer key once for the cursor and again to look around. On: the cursor is up only while the key is held.", order--));
 
             HoverTooltips = config.Bind(Interaction, "Item tooltips on hover", true, Describe(
                 "With the mouse pointer: hovering an item shows the game's own item tooltip, as on the loot screen.", order--));

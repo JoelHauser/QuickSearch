@@ -1,4 +1,5 @@
 using System;
+using BepInEx.Configuration;
 using System.Collections.Generic;
 using Comfort.Common;
 using Diz.LanguageExtensions;
@@ -126,6 +127,9 @@ namespace QuickSearch
         private const float FullHold = 0.6f;
 
         private bool _pointerShown;
+
+        /// <summary>Toggle mode: the pointer key was pressed to bring the cursor up (kept while turned away).</summary>
+        private bool _pointerToggled;
 
         private string _lastNotification;
         private float _lastNotificationAt;
@@ -305,6 +309,20 @@ namespace QuickSearch
                 Refresh();
             }
 
+            if (_hostsUp && _panel != null && _panel.LootTargetLost)
+            {
+                UpdateLootTarget();
+            }
+            if (_hostsUp)
+            {
+                foreach (VanillaGrid host in _hosts.Values)
+                {
+                    if (host.GridsChanged())
+                    {
+                        _dirty = true;
+                    }
+                }
+            }
             UpdateHold();
             UpdateTakeAll();
             UpdateFill();
@@ -437,7 +455,10 @@ namespace QuickSearch
             _takeAll = false;
             _interactDownAt = -1f;
             CancelDrag();
+            CursorClip.Release();
             CloseHosts();
+            _panel?.SetLootTarget(null);
+            SetEventSystem(false);
             if (_pointerShown)
             {
                 _pointerShown = false;
@@ -660,7 +681,9 @@ namespace QuickSearch
                 if (lootScreen && _hosts.TryGetValue(section, out VanillaGrid host) && host.Rect != null)
                 {
                     anyRows = true;
-                    _rows.Add(PanelRow.ForHost(section, host.Rect, host.Measure()));
+                    PanelRow hostRow = PanelRow.ForHost(section, host.Rect, host.Measure());
+                    hostRow.HostOffset = host.GridArea.position;
+                    _rows.Add(hostRow);
                 }
                 else if (gridStyle && section.Item is CompoundItem compound && compound.Grids != null && compound.Grids.Length > 0)
                 {
@@ -688,7 +711,15 @@ namespace QuickSearch
             }
 
             ResolveSelection();
+            if (lootScreen)
+            {
+                BuildLootOrder();
+            }
             _panel?.SetRows(_rows, _selectedIndex, HeaderStatus(), running);
+            if (lootScreen)
+            {
+                UpdateLootTarget();
+            }
             _panel?.SetTakeAll(HasAnyItems(), _takeAll);
         }
 
@@ -831,6 +862,11 @@ namespace QuickSearch
 
         public void MoveSelection(int direction)
         {
+            if (_hostsUp)
+            {
+                MoveLootSelection(direction);
+                return;
+            }
             if (!IsInteractive || _selectedIndex < 0 || !CardInView)
             {
                 return;
@@ -1036,8 +1072,7 @@ namespace QuickSearch
                 // Turned away from the container: nothing is taken that the player cannot see.
                 return;
             }
-            // The loot screen style has no highlight of its own: interact takes the next found item.
-            Item item = _hostsUp ? NextKnownItem() : _selected;
+            Item item = _hostsUp ? (_lootSelected != null && IsShownAndKnown(_lootSelected) ? _lootSelected : NextKnownItem()) : _selected;
             if (item == null || !IsShownAndKnown(item))
             {
                 return;
@@ -1052,14 +1087,37 @@ namespace QuickSearch
 
         private void UpdatePointer()
         {
-            // Read once a frame here; the input hooks use the cached result.
-            bool active = IsInteractive && CardInView && Settings.PointerKey.Value.IsPressed();
+            // Read once a frame here; the input hooks use the cached result. A toggle by default:
+            // one press brings the cursor up, the next puts it away (it also goes when the card closes).
+            KeyboardShortcut key = Settings.PointerKey.Value;
+            bool cursorWanted;
+            if (Settings.PointerHold.Value)
+            {
+                cursorWanted = key.IsPressed();
+            }
+            else
+            {
+                if (key.IsDown() && IsInteractive && CardInView)
+                {
+                    _pointerToggled = !_pointerToggled;
+                }
+                cursorWanted = _pointerToggled;
+            }
+            bool active = IsInteractive && CardInView && cursorWanted;
             if (active != _pointerShown)
             {
                 _pointerShown = active;
                 _panel?.ShowPointer(active);
-                // The game's own views take the cursor's clicks, drags and right-clicks directly.
+                // The game's own views take the cursor's clicks, drags and right-clicks directly;
+                // its own hover highlight replaces the wheel's outline while the cursor is up.
                 _panel?.SetInteractive(active && _hostsUp);
+                // The battle HUD switches the game's UI event system off for the raid; the console turns
+                // it on temporarily the same way while it is open. The cursor does that for the card.
+                SetEventSystem(active && _hostsUp);
+                if (_hostsUp)
+                {
+                    UpdateLootTarget();
+                }
                 if (!active)
                 {
                     CancelDrag();
@@ -1069,6 +1127,7 @@ namespace QuickSearch
                     _panel?.SetSelection(_selectedIndex, instant: true);
                 }
             }
+            KeepCursorOnCard(active);
             if (!active || _panel == null)
             {
                 return;
@@ -1077,6 +1136,11 @@ namespace QuickSearch
             {
                 // Loot screen style: only TAKE ALL is the card's own; everything else is the game's.
                 _panel.PointerTarget(out bool onBar);
+                if (Input.GetMouseButtonDown(0) && Diagnostics.Enabled && _clicksReported < 3)
+                {
+                    _clicksReported++;
+                    ReportClick();
+                }
                 if (onBar && Input.GetMouseButtonUp(0))
                 {
                     StartTakeAll("TAKE ALL clicked");
@@ -1160,6 +1224,162 @@ namespace QuickSearch
             _hosts.Clear();
             Try(() => ItemUiContext.Instance?.CloseAllWindows(), "close the game's item windows");
             _panel?.SetInteractive(false);
+        }
+
+        // ---- loot screen style: wheel selection over the game's views -----------------------
+
+        /// <summary>Found items in reading order: container by container, grid by grid, top row first, left to right.</summary>
+        private readonly List<Item> _lootOrder = new List<Item>();
+        private Item _lootSelected;
+        private int _lootIndex;
+
+        private void BuildLootOrder()
+        {
+            _lootOrder.Clear();
+            foreach (ContainerSection section in _display)
+            {
+                if (!_searcher.IsSearched(section.Item) || !(section.Item is CompoundItem compound) || compound.Grids == null)
+                {
+                    continue;
+                }
+                foreach (EftGrid grid in compound.Grids)
+                {
+                    if (grid == null)
+                    {
+                        continue;
+                    }
+                    _placed.Clear();
+                    foreach (KeyValuePair<Item, LocationInGrid> pair in grid.ContainedItems)
+                    {
+                        if (_searcher.IsItemKnown(pair.Key))
+                        {
+                            _placed.Add(pair);
+                        }
+                    }
+                    _placed.Sort((a, b) => a.Value.y != b.Value.y ? a.Value.y.CompareTo(b.Value.y) : a.Value.x.CompareTo(b.Value.x));
+                    foreach (KeyValuePair<Item, LocationInGrid> pair in _placed)
+                    {
+                        _lootOrder.Add(pair.Key);
+                    }
+                }
+            }
+            // The selection follows its item; when it goes (taken), the next item in its place.
+            int index = _lootSelected != null ? _lootOrder.IndexOf(_lootSelected) : -1;
+            if (index < 0)
+            {
+                index = _lootOrder.Count == 0 ? -1 : Mathf.Clamp(_lootIndex, 0, _lootOrder.Count - 1);
+            }
+            _lootIndex = Mathf.Max(0, index);
+            _lootSelected = index >= 0 ? _lootOrder[index] : null;
+        }
+
+        private void MoveLootSelection(int direction)
+        {
+            if (!IsInteractive || !CardInView || _lootOrder.Count == 0)
+            {
+                return;
+            }
+            int index = _lootSelected != null ? _lootOrder.IndexOf(_lootSelected) : -1;
+            int next = index < 0 ? 0 : index + direction;
+            if (next < 0 || next >= _lootOrder.Count)
+            {
+                if (!Settings.WrapSelection.Value)
+                {
+                    return;
+                }
+                next = (next + _lootOrder.Count) % _lootOrder.Count;
+            }
+            _lootIndex = next;
+            _lootSelected = _lootOrder[next];
+            UpdateLootTarget();
+            if (Settings.SelectionSound.Value)
+            {
+                Try(() => Singleton<GUISounds>.Instance.PlayUISound(EUISoundType.MenuDropdownSelect), "play the selection sound");
+            }
+        }
+
+        /// <summary>Points the card's outline at the game's view of the selected item (hidden while the cursor is up).</summary>
+        private void UpdateLootTarget()
+        {
+            if (_panel == null)
+            {
+                return;
+            }
+            RectTransform target = null;
+            if (!_pointerShown && _lootSelected != null)
+            {
+                foreach (VanillaGrid host in _hosts.Values)
+                {
+                    target = host.FindView(_lootSelected);
+                    if (target != null)
+                    {
+                        break;
+                    }
+                }
+            }
+            _panel.SetLootTarget(target);
+        }
+
+        /// <summary>
+        /// While the card's cursor is up it stays on the card, except while the game's context menu is
+        /// open (the menu can open past the card's edge).
+        /// </summary>
+        private void KeepCursorOnCard(bool active)
+        {
+            if (active && _panel != null && !QuickSearchController.GameWindowOpen() && _panel.TryGetScreenRect(out Rect screen))
+            {
+                CursorClip.Confine(screen);
+            }
+            else
+            {
+                CursorClip.Release();
+            }
+        }
+        private bool _eventSystemOn;
+
+        private void SetEventSystem(bool on)
+        {
+            if (on == _eventSystemOn)
+            {
+                return;
+            }
+            _eventSystemOn = on;
+            Try(() => UIEventSystem.Instance.SetTemporaryStatus(on), "switch the game's UI event system");
+        }
+
+        private int _clicksReported;
+
+        /// <summary>Diagnostics: what the game's event system sees under the cursor on a click (loot screen style).</summary>
+        private void ReportClick()
+        {
+            try
+            {
+                UnityEngine.EventSystems.EventSystem events = UnityEngine.EventSystems.EventSystem.current;
+                if (events == null)
+                {
+                    Diagnostics.Debug("Click: no EventSystem.");
+                    return;
+                }
+                var data = new UnityEngine.EventSystems.PointerEventData(events) { position = Input.mousePosition };
+                var hits = new List<UnityEngine.EventSystems.RaycastResult>();
+                events.RaycastAll(data, hits);
+                var text = new System.Text.StringBuilder();
+                text.Append("Click at ").Append(Input.mousePosition.ToString("F0")).Append(": EventSystem ").Append(events.name)
+                    .Append(events.isActiveAndEnabled ? " (on)" : " (OFF)").Append(", module ")
+                    .Append(events.currentInputModule != null ? events.currentInputModule.GetType().Name : "none")
+                    .Append(", cursor ").Append(Cursor.visible ? "visible" : "hidden").Append('/').Append(Cursor.lockState)
+                    .Append(", ").Append(hits.Count).Append(" hits:");
+                for (int i = 0; i < hits.Count && i < 6; i++)
+                {
+                    text.Append(' ').Append(hits[i].gameObject != null ? hits[i].gameObject.name : "?")
+                        .Append(" [").Append(hits[i].module != null ? hits[i].module.name : "?").Append("];");
+                }
+                Diagnostics.Debug(text.ToString());
+            }
+            catch (Exception e)
+            {
+                Diagnostics.Debug("Click report failed: " + e.Message);
+            }
         }
 
         private int _pressRow = -1;

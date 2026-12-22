@@ -113,22 +113,181 @@ namespace QuickSearch.UI
             return true;
         }
 
-        /// <summary>The view's size at scale 1, after its layout has settled.</summary>
+        /// <summary>The loot screen's container panel is about this wide; the view lays itself out against it.</summary>
+        private const float LayoutWidth = 640f;
+
+        /// <summary>Tall enough that the view's own scroll area holds the whole container, as the loot screen's panel does.</summary>
+        private const float LayoutHeight = 1400f;
+
+        /// <summary>Space kept around the grids, as the loot screen leaves it.</summary>
+        private const float Margin = 4f;
+
+        private static bool _measureReported;
+        private static bool _gridReported;
+
+        /// <summary>
+        /// Where the container's grids are inside the view, relative to its top left (x right, y down),
+        /// after laying it out at the loot screen's width. Only this part is shown on the card: the
+        /// panel chrome around it (header bars) belongs to the loot screen's layout, not the card.
+        /// </summary>
+        public Rect GridArea { get; private set; }
+
+        /// <summary>The size of the part shown on the card at scale 1.</summary>
         public Vector2 Measure()
         {
             if (Rect == null)
             {
                 return Vector2.zero;
             }
-            LayoutRebuilder.ForceRebuildLayoutImmediate(Rect);
-            Vector2 size = Rect.rect.size;
-            float width = Mathf.Max(size.x, LayoutUtility.GetPreferredWidth(Rect));
-            float height = Mathf.Max(size.y, LayoutUtility.GetPreferredHeight(Rect));
-            if (width > 1f && height > 1f && (Mathf.Abs(Rect.sizeDelta.x - width) > 0.5f || Mathf.Abs(Rect.sizeDelta.y - height) > 0.5f))
+            if (Mathf.Abs(Rect.sizeDelta.x - LayoutWidth) > 0.5f || Mathf.Abs(Rect.sizeDelta.y - LayoutHeight) > 0.5f)
             {
-                Rect.sizeDelta = new Vector2(width, height);
+                Rect.sizeDelta = new Vector2(LayoutWidth, LayoutHeight);
             }
-            return new Vector2(width, height);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(Rect);
+
+            float minX = float.MaxValue, minY = float.MaxValue, maxX = float.MinValue, maxY = float.MinValue;
+            var corners = new Vector3[4];
+            // Only what is showing: the view keeps a hidden spare grid template, and before the
+            // search opens the container it shows its 'unsearched' panel instead of the grids.
+            bool anyGrid = false;
+            foreach (GridView grid in _root.GetComponentsInChildren<GridView>(false))
+            {
+                anyGrid = true;
+            }
+            foreach (RectTransform rect in Shown(anyGrid))
+            {
+                if (rect == null || rect.rect.width < 1f || rect.rect.height < 1f)
+                {
+                    continue;
+                }
+                rect.GetWorldCorners(corners);
+                foreach (Vector3 corner in corners)
+                {
+                    Vector3 local = Rect.InverseTransformPoint(corner);
+                    // Rect's pivot is its top left: x grows right, y grows up (so down is negative).
+                    minX = Mathf.Min(minX, local.x);
+                    maxX = Mathf.Max(maxX, local.x);
+                    minY = Mathf.Min(minY, -local.y);
+                    maxY = Mathf.Max(maxY, -local.y);
+                }
+            }
+            Rect area = minX < maxX && minY < maxY
+                ? new Rect(minX - Margin, minY - Margin, maxX - minX + 2f * Margin, maxY - minY + 2f * Margin)
+                : new Rect(0f, 0f, Mathf.Min(LayoutWidth, Rect.rect.width), Rect.rect.height);
+            GridArea = area;
+
+            if ((!_measureReported || (anyGrid && !_gridReported)) && Diagnostics.Enabled)
+            {
+                _measureReported = true;
+                _gridReported |= anyGrid;
+                Diagnostics.Debug("Loot view laid out at " + Rect.rect.size + "; grids at " + area + ". Parts: " + Dump(Rect, 0));
+            }
+            return area.size;
+        }
+
+        private System.Collections.Generic.IEnumerable<RectTransform> Shown(bool grids)
+        {
+            if (grids)
+            {
+                foreach (GridView grid in _root.GetComponentsInChildren<GridView>(false))
+                {
+                    yield return grid.transform as RectTransform;
+                }
+                yield break;
+            }
+            foreach (RectTransform child in _root.GetComponentsInChildren<RectTransform>(false))
+            {
+                if (child.name == "Unsearched Panel")
+                {
+                    yield return child;
+                }
+            }
+        }
+
+        private readonly System.Collections.Generic.List<RectTransform> _watched = new System.Collections.Generic.List<RectTransform>();
+        private int _watchedCount = -1;
+        private readonly Vector3[] _probe = new Vector3[4];
+        private Vector2 _lastSpan;
+
+        /// <summary>
+        /// Loot grids grow (stretch) as the game lays them out and fills them; true when the grids'
+        /// span changed since the last measure, so the card lays itself out again. Cheap: a few
+        /// corner reads a frame, no searches unless the number of grids changed.
+        /// </summary>
+        public bool GridsChanged()
+        {
+            if (_root == null)
+            {
+                return false;
+            }
+            int count = _root.GetComponentsInChildren<GridView>(false).Length;
+            if (count != _watchedCount)
+            {
+                _watchedCount = count;
+                _watched.Clear();
+                foreach (GridView grid in _root.GetComponentsInChildren<GridView>(false))
+                {
+                    _watched.Add(grid.transform as RectTransform);
+                }
+                return true;
+            }
+            float width = 0f, height = 0f;
+            foreach (RectTransform rect in _watched)
+            {
+                if (rect != null)
+                {
+                    width += rect.rect.width;
+                    height += rect.rect.height;
+                }
+            }
+            var span = new Vector2(width, height);
+            if ((span - _lastSpan).sqrMagnitude > 1f)
+            {
+                _lastSpan = span;
+                return true;
+            }
+            return false;
+        }
+        /// <summary>The game's view of an item in this container, if it is showing.</summary>
+        public RectTransform FindView(Item item)
+        {
+            if (_root == null || item == null)
+            {
+                return null;
+            }
+            foreach (GridItemView view in _root.GetComponentsInChildren<GridItemView>(false))
+            {
+                if (view.Item == item)
+                {
+                    return view.transform as RectTransform;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>The view's parts for the log: name, shown or not, size, position; four levels deep.</summary>
+        private static string Dump(Transform node, int depth)
+        {
+            var text = new System.Text.StringBuilder();
+            text.Append(node.name);
+            if (!node.gameObject.activeSelf)
+            {
+                text.Append(" (off)");
+            }
+            if (node is RectTransform rect)
+            {
+                text.Append(' ').Append(rect.rect.size.ToString("F0")).Append(" at ").Append(rect.anchoredPosition.ToString("F0"));
+            }
+            if (depth < 4 && node.childCount > 0)
+            {
+                text.Append(" {");
+                for (int i = 0; i < node.childCount && i < 12; i++)
+                {
+                    text.Append(' ').Append(Dump(node.GetChild(i), depth + 1)).Append(';');
+                }
+                text.Append(" }");
+            }
+            return text.ToString();
         }
 
         public void Close()

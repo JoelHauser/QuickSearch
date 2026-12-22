@@ -10,10 +10,29 @@ version: `CHANGELOG.md`.
 
 ## State (2026-12-21)
 
-**0.4.0 on main, installed in H:\SPT4.1.X FIKA, not yet run in game.** Joel raids from the FIKA
+**0.4.5 on main, installed in H:\SPT4.1.X FIKA, not yet run in game.** Joel raids from the FIKA
 install; his config has Card style = LootScreen. 13/13 unit tests pass. GitHub still has only the
 **v0.1.0 pre-release** (tag 6bfbd99); no newer release. Promote only after Joel has run it in raid
 and says so.
+
+**What 0.4.1-0.4.5 fixed in the Loot screen style (from Joel's raids and screenshots):**
+- 0.4.0 broke on every container: the hosted view sizes itself from its parent and measured 0
+  wide. Now it is laid out at 640x1400 (the loot screen's panel; its own scroll area must hold the
+  whole container) and only the *showing* GridViews are measured (it keeps a hidden spare grid
+  template; before the search opens the container, the "Unsearched Panel" shows instead). The row
+  shifts the view so the grids start at its corner and clips the rest (`RectMask2D`).
+- Loot grids stretch as they fill or empty: `VanillaGrid.GridsChanged()` checks every frame and
+  re-lays the card, or items get cut off / the grid drifts left.
+- Clicks did nothing because **there is no EventSystem in raid**: `BattleUIScreen.Show` calls
+  `UIEventSystem.Instance.Disable()`. While the Alt cursor is up the card calls
+  `UIEventSystem.Instance.SetTemporaryStatus(true)` (the developer console does the same), and the
+  card's CanvasGroup ignores the HUD's parent group. Not yet confirmed in game.
+- Wheel + F work as in the Grid style: an outline drawn over the game's `GridItemView` of the
+  selected item (found once per selection/redraw), reading order; hidden while the cursor is up.
+- Alt is a toggle (F12 option to hold). The cursor is confined to the card (`CursorClip`, Win32
+  `ClipCursor`), released while the game's context menu is open, on focus loss, and on close.
+- With diagnostic logging on: the view's layout is dumped once ("Loot view laid out at ..."), and
+  the first three clicks log the EventSystem state and raycast hits ("Click at ...").
 
 **0.4.0 = the Loot screen style (default):** the card hosts a copy of the loot screen's own
 container view, `InventoryScreen._itemsPanel._simpleStashPanel._simplePanel` (a
@@ -60,7 +79,7 @@ screen pays) and a few unexplained 2-3.5 ms frames outside the measured parts.
   through the game's magazine-check rules, HP, uses, durability; "???" for unexamined items.
 - **Controls:** tap interact takes the highlighted item (on release); hold interact (0.5 s) takes
   all; wheel selects; Tab opens the loot screen; Esc closes. Hold time to open defaults to 150 ms.
-- **Mouse:** hold Left Alt (F12) for the game's own cursor (`PlayerOwner.ShouldLockCursor` returns
+- **Mouse:** press Left Alt (a toggle; F12 option to hold) for the game's own cursor, kept inside the card, (`PlayerOwner.ShouldLockCursor` returns
   ShowCursor; look axes 2-5 zeroed, walking 0-1 untouched). Hover highlights and shows the game's
   tooltip, click takes, drag and drop goes through the game's drop (`ExecutePossibleAction`; ammo
   onto a magazine = `LoadMagazine`). No invert/speed settings: Joel removed them.
@@ -81,14 +100,12 @@ screen pays) and a few unexplained 2-3.5 ms frames outside the measured parts.
 
 ## Next
 
-1. Joel's raid on 0.4.0: the hosted view's size/placement, Alt cursor reaching it (drag, drop,
-   right-click menu, load ammo, double-click, Ctrl-click), UI Fixes keys, Tab and back, Escape on an
-   open menu. Read `LogOutput.log` in the FIKA install (lines "Loot screen container view found",
-   "Inventory closed: the card is back").
-2. If the hosted view misbehaves, fall back by switching Card style to Grid while fixing it.
-3. Wheel + highlight in the Loot screen style (currently F takes the next found item).
-4. Grid style still blinks on moves (rebuild on remove/add); only matters if Joel keeps using it.
-5. SPT 5.0 port later: every hook target exists in 1.3.5 and none is inlined (checked
+1. Joel's raid on 0.4.5: do clicks, right-click menu, drag and drop, ammo loading and UI Fixes
+   keys reach the game's grid now ("Click at ..." lines if not); does the card stay laid out as
+   grids grow/shrink; does the cursor stay on the card and come free for the context menu.
+2. Joel said the hosted look "doesn't look polished" (not specified yet): ask what once clicks work.
+3. Grid style still blinks on moves (rebuild on remove/add); only matters if Joel keeps using it.
+4. SPT 5.0 port later: every hook target exists in 1.3.5 and none is inlined (checked
    2026-12-21); main work is IL2CPP delegates/collections and the in-code UI. Port only once the
    4.1 design has settled.
 

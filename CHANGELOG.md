@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.4.5 (unreleased, untested)
+
+- The mouse cursor stays inside the loot card while it is up (released while the game's right-click menu is open, when the game loses focus, and when the cursor goes away or the card closes).
+- Loot screen style: clicks reach the game's grid (the battle HUD switches the game's UI event system off; the cursor switches it on temporarily, as the developer console does).
+- Loot screen style: the card re-lays itself when a loot grid grows or shrinks, so items are no longer cut off or shifted.
+
+## 0.4.4 (unreleased)
+
+- Loot screen style works like the Grid style: the wheel moves an outline over the game's items in reading order and interact takes the outlined item (hold for take all). While the Alt cursor is up, the game's own hover takes over.
+
+## 0.4.3 (unreleased)
+
+- Loot screen style: the card takes clicks (it inherited the HUD's no-clicks setting); the game's view gets a loot-screen-sized height so tall containers aren't cut off, and only its showing grids are measured (no empty gap under the grid). Logs what is under the cursor for the first clicks with diagnostic logging on.
+
+## 0.4.2 (unreleased)
+
+- Loot screen style: the game's view is laid out at the loot screen's width and only its grids are shown, clipped, so it no longer collapses or spills over the card (and groups' labels no longer overlap). Logs the view's layout once with diagnostic logging on.
+
+## 0.4.1 (unreleased)
+
+- The mouse pointer key is a toggle: press Alt once for the cursor, again to look around. F12 option to hold it instead.
+
 ## 0.4.0 (unreleased, untested in game)
 
 - New default card style **Loot screen**: the card hosts the loot screen's own container view. Holding Alt gives full mouse control exactly as on the loot screen: drag and drop without blinking, the right-click menu, loading ammo, double-click and Ctrl/Shift-click moves, tooltips, and UI Fixes' keybinds. Interact takes the next item, hold interact takes all. Falls back to the Grid style if the game's view can't be found.

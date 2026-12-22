@@ -26,7 +26,7 @@ namespace QuickSearch
         public const string PluginName = "Quick Search";
 
         /// <summary>Must match the csproj's Version.</summary>
-        public const string PluginVersion = "0.4.0";
+        public const string PluginVersion = "0.4.5";
 
         internal static ManualLogSource Log;
 
@@ -68,8 +68,18 @@ namespace QuickSearch
             FrameCost.End(QuickSearchController.IsActive);
         }
 
+        private void OnApplicationFocus(bool focused)
+        {
+            if (!focused)
+            {
+                // Never leave the cursor trapped when the player switches away.
+                CursorClip.Release();
+            }
+        }
+
         private void OnDestroy()
         {
+            CursorClip.Release();
             QuickSearchController.Shutdown();
             _harmony?.UnpatchSelf();
         }

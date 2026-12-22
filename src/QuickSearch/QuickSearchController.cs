@@ -111,6 +111,20 @@ namespace QuickSearch
             return true;
         }
 
+        /// <summary>The game's context menu is open.</summary>
+        public static bool GameWindowOpen()
+        {
+            try
+            {
+                ItemUiContext ui = ItemUiContext.Instance;
+                return ui != null && ui.ContextMenu != null && ui.ContextMenu.gameObject.activeSelf;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
         /// <summary>The game's context menu or split dialog is open: close it. True if one was.</summary>
         private static bool CloseGameWindow()
         {

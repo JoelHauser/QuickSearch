@@ -92,6 +92,9 @@ namespace QuickSearch.UI
         public UnityEngine.RectTransform Host;
         public UnityEngine.Vector2 HostSize;
 
+        /// <summary>For a host row: where the shown part (the grids) starts inside the view, at scale 1 (x right, y down).</summary>
+        public UnityEngine.Vector2 HostOffset;
+
         public static PanelRow ForHost(ContainerSection section, UnityEngine.RectTransform host, UnityEngine.Vector2 size)
         {
             return new PanelRow { Kind = RowKind.Host, Key = new GridKey(section, -1), Host = host, HostSize = size, Section = section };

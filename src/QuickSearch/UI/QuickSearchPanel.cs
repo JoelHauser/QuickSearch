@@ -790,6 +790,8 @@ namespace QuickSearch.UI
         /// <summary>The card takes clicks only while the cursor is up (loot screen style).</summary>
         public void SetInteractive(bool interactive)
         {
+            // The HUD the card sits on takes no clicks; the card must not inherit that.
+            _group.ignoreParentGroups = interactive;
             _group.blocksRaycasts = interactive;
             _group.interactable = interactive;
         }
@@ -1252,6 +1254,82 @@ namespace QuickSearch.UI
             return new Vector2(content.x, half - HeaderHeight - (content.y - _scroll));
         }
 
+        // ---- loot screen style: the highlight drawn over the game's item view ----------------
+        private RectTransform _lootTarget;
+        private bool _lootTargetSet;
+        private readonly Vector3[] _corners = new Vector3[4];
+
+        /// <summary>Outline the game's view of the selected item (null: no outline).</summary>
+        public void SetLootTarget(RectTransform target)
+        {
+            _lootTarget = target;
+            _lootTargetSet = target != null;
+            if (!_lootTargetSet)
+            {
+                _frame.gameObject.SetActive(false);
+            }
+            PlaceLootFrame();
+        }
+
+        /// <summary>The selected item's view went away (the game redrew it): the session finds the new one.</summary>
+        public bool LootTargetLost => _lootTargetSet && _lootTarget == null;
+
+        private void PlaceLootFrame()
+        {
+            if (!_lootTargetSet || _lootTarget == null || !_lootTarget.gameObject.activeInHierarchy)
+            {
+                if (_lootTargetSet)
+                {
+                    _frame.gameObject.SetActive(false);
+                }
+                return;
+            }
+            _lootTarget.GetWorldCorners(_corners);
+            Vector3 topLeft = _content.InverseTransformPoint(_corners[1]);
+            Vector3 bottomRight = _content.InverseTransformPoint(_corners[3]);
+            // The content's pivot is its top middle; the frame is anchored at its top left.
+            _frame.anchoredPosition = new Vector2(topLeft.x + _content.rect.width * 0.5f, topLeft.y);
+            _frame.sizeDelta = new Vector2(bottomRight.x - topLeft.x, topLeft.y - bottomRight.y);
+            if (!_frame.gameObject.activeSelf)
+            {
+                _frame.gameObject.SetActive(true);
+            }
+            _frame.SetAsLastSibling();
+        }
+        /// <summary>The card's rectangle in screen pixels (for keeping the cursor on it).</summary>
+        public bool TryGetScreenRect(out Rect screen)
+        {
+            screen = default;
+            if (!gameObject.activeInHierarchy || !IsVisible)
+            {
+                return false;
+            }
+            _rect.GetWorldCorners(_corners);
+            Camera uiCamera = _rootCanvas != null && _rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? _rootCanvas.worldCamera : null;
+            Vector2 a = RectTransformUtility.WorldToScreenPoint(uiCamera, _corners[0]);
+            Vector2 b = RectTransformUtility.WorldToScreenPoint(uiCamera, _corners[2]);
+            float xMin = Mathf.Clamp(Mathf.Min(a.x, b.x), 0f, Screen.width);
+            float xMax = Mathf.Clamp(Mathf.Max(a.x, b.x), 0f, Screen.width);
+            float yMin = Mathf.Clamp(Mathf.Min(a.y, b.y), 0f, Screen.height);
+            float yMax = Mathf.Clamp(Mathf.Max(a.y, b.y), 0f, Screen.height);
+            screen = Rect.MinMaxRect(xMin, yMin, xMax, yMax);
+            return screen.width > 8f && screen.height > 8f;
+        }
+        /// <summary>Host rows clip the game's view to the part shown; other rows don't clip.</summary>
+        private static void Clip(RowView row, bool on)
+        {
+            RectMask2D mask = row.Root.GetComponent<RectMask2D>();
+            if (mask == null)
+            {
+                if (!on)
+                {
+                    return;
+                }
+                mask = row.Root.AddComponent<RectMask2D>();
+            }
+            mask.enabled = on;
+        }
+
         /// <summary>Puts a pooled row back to the list layout before it is drawn as anything.</summary>
         private static void ResetLayout(RowView row)
         {
@@ -1269,6 +1347,7 @@ namespace QuickSearch.UI
                 row.Unsearched.SetActive(false);
             }
             row.Underline.rectTransform.sizeDelta = new Vector2(-2f * Pad, 1f);
+            Clip(row, false);
             row.Left.gameObject.SetActive(true);
             row.Left.alignment = TextAlignmentOptions.MidlineLeft;
             row.Right.alignment = TextAlignmentOptions.MidlineRight;
@@ -1381,9 +1460,12 @@ namespace QuickSearch.UI
                         }
                         model.Host.anchorMin = model.Host.anchorMax = new Vector2(0f, 1f);
                         model.Host.pivot = new Vector2(0f, 1f);
-                        model.Host.anchoredPosition = Vector2.zero;
+                        // Only the grids show: the view is shifted so they start at the row's corner,
+                        // and the row clips everything outside them.
+                        model.Host.anchoredPosition = new Vector2(-model.HostOffset.x, model.HostOffset.y) * _hostScale;
                         model.Host.localScale = new Vector3(_hostScale, _hostScale, 1f);
                     }
+                    Clip(row, true);
                     return;
 
                 case PanelRow.RowKind.Heading when _tileMode:
@@ -1795,6 +1877,10 @@ namespace QuickSearch.UI
             long placing = FrameCost.Now();
             PlaceOnScreen();
             FrameCost.Place += FrameCost.Now() - placing;
+            if (_lootTargetSet)
+            {
+                PlaceLootFrame();
+            }
             float dt = Time.unscaledDeltaTime;
 
             if (_searching)
