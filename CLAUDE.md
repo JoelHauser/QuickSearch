@@ -19,7 +19,7 @@ tried works in raid (inspect, parts off and on, magazine loading, weapon changes
 build he ran. Pushed. Not released.
 
 2026-12-22: first run: no clicks on items, card too far from the container. Both fixed as in 4.1's 0.4.8 (host row's
-CanvasGroup takes clicks; `BesideEdge` / `AnchorMath`), jitcheck 456/0 invalid, installed in 5PT, not yet run.
+CanvasGroup takes clicks; `BesideEdge` / `AnchorMath`), jitcheck 456/0 invalid; run in raid since.
 
 What changed for IL2CPP (4.1 source untouched; 5.0 fixes stay here):
 - `BasePlugin` + injected `QuickSearchRunner` (Start/Update/OnApplicationFocus/OnDestroy); `Unload()` takes patches off.
@@ -66,12 +66,12 @@ flickered at sub-pixel positions, so cells are whole pixels and grids start on t
 5-row crate lost its last row, out of the cursor's reach. Grids are now shown whole (`UI/FitMath.cs`); a card too tall for
 the screen is scaled down. Only the list styles still use "Visible rows".
 
-**The 0.4.10 change is also built, tested and packed; not yet run in game.** Joel's 0.4.9 raid: moving items works, packing and unloading did
+**0.4.10 change:** Joel's 0.4.9 raid: moving items works, packing and unloading did
 nothing. Cause: `PlayerInventoryController._nextProcessLocked` starts true and only `InventoryScreen.Show` clears it, so
 `LoadMagazine`/`UnloadMagazine` both failed silently. `QuickSearchSession.AllowLoading` clears it with the looting pose and
 sets it again (plus `StopProcesses`) in `RestoreHands`, as the screen's Close does.
 
-**The 0.4.9 changes are built, tested and packed; not yet run in game.** Joel's 0.4.8 raid: clicks and the context menu work, dragging
+**0.4.9 changes:** Joel's 0.4.8 raid: clicks and the context menu work, dragging
 did not. Cause: UI Fixes' force swap key is Alt (`SwapPatches.IsForceSwapPressed`), and he holds Alt for the cursor
 (hold mode), so drops on empty cells and ammo onto magazines were refused. UI Fixes is not in 5PT, so that hook is 4.1 only.
 - `PointerKeys` reads the key raw (KeyboardShortcut.IsPressed is false while any other key is down).
@@ -98,7 +98,7 @@ did not. Cause: UI Fixes' force swap key is Alt (`SwapPatches.IsForceSwapPressed
 
 ## State (2026-12-21)
 
-**0.4.5 on main, installed in H:\SPT4.1.X FIKA, not yet run in game.** Joel raids from the FIKA
+**0.4.5 (run in raid since, replaced by later versions).** Joel raids from the FIKA
 install; his config has Card style = LootScreen. 13/13 unit tests pass. GitHub still has only the
 **v0.1.0 pre-release** (tag 6bfbd99); no newer release. Promote only after Joel has run it in raid
 and says so.
