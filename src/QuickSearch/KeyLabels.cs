@@ -15,7 +15,8 @@ namespace QuickSearch
     /// </summary>
     internal static class KeyLabels
     {
-        public static string Hints()
+        /// <param name="tabCloses">The inventory key closes this card (it came back from the inventory).</param>
+        public static string Hints(bool tabCloses)
         {
             if (!Settings.ShowHints.Value)
             {
@@ -46,8 +47,17 @@ namespace QuickSearch
             {
                 Append(text, pointer, "Mouse");
             }
-            Append(text, Key(bindings, EGameKey.Inventory, "Tab"), "Inventory");
-            Append(text, Key(bindings, EGameKey.Escape, "Esc"), "Close");
+            string inventory = Key(bindings, EGameKey.Inventory, "Tab");
+            string escape = Key(bindings, EGameKey.Escape, "Esc");
+            if (tabCloses)
+            {
+                Append(text, inventory + "/" + escape, "Close");
+            }
+            else
+            {
+                Append(text, inventory, "Inventory");
+                Append(text, escape, "Close");
+            }
             return text.ToString();
         }
 

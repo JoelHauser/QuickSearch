@@ -173,6 +173,9 @@ namespace QuickSearch
             _anchor = new CardAnchor(containers);
         }
 
+        /// <summary>The card came back after the inventory it opened was closed: Tab closes it instead of opening the inventory again.</summary>
+        public bool FromInventory { get; set; }
+
         public bool IsInteractive => _state == State.Searching || _state == State.Complete;
 
         public bool IsFinished => _state == State.Finished;
@@ -250,7 +253,7 @@ namespace QuickSearch
             }
 
             SetState(State.Searching, "opened " + DescribeTarget());
-            _panel.Open(_title, KeyLabels.Hints(), _anchor);
+            _panel.Open(_title, KeyLabels.Hints(FromInventory), _anchor);
             Refresh();
         }
 

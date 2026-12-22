@@ -39,6 +39,9 @@ look), the "Unsearched Panel" child name, the loot-screen view host, legacy `Inp
 
 ### Updates mirrored from 4.1, 2026-12-22 (0.4.9 to 0.4.12)
 
+**0.4.13 change (built, tested, not yet run):** a card that returned from the inventory closes on Tab (`QuickSearchSession.FromInventory`, set in
+`ReturnFromInventory`), Joel's request; a card opened from the container still opens the inventory on Tab.
+
 **0.4.12 change (built, tested, not yet run):** Joel confirmed 0.4.11 in raid (packing, unloading, attachments, crate shown whole).
 Fixed after it: a menu button over TAKE ALL pressed both (`CursorCovered`, press must start on the bar); the 1 px grid lines
 flickered at sub-pixel positions, so cells are whole pixels and grids start on them (`PixelScale`, `Snapped`, `SnapToPixels`).

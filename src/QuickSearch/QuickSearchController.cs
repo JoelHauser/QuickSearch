@@ -95,7 +95,7 @@ namespace QuickSearch
             return StartSession(owner, container, loot.Cast<SearchableItem>(), callback, isFakeContainer);
         }
 
-        private static bool StartSession(EftGamePlayerOwner owner, LootableContainer container, SearchableItem loot, Il2CppSystem.Action callback, bool isFakeContainer)
+        private static bool StartSession(EftGamePlayerOwner owner, LootableContainer container, SearchableItem loot, Il2CppSystem.Action callback, bool isFakeContainer, bool fromInventory = false)
         {
             Player player = owner.Player;
             if (player == null || !(player.InventoryController?.TryCast<Player.PlayerInventoryController>() is Player.PlayerInventoryController inventory)
@@ -105,7 +105,7 @@ namespace QuickSearch
             }
 
             _session?.Abort("replaced");
-            var session = new QuickSearchSession(owner, player, inventory, searcher, container, loot, callback, isFakeContainer);
+            var session = new QuickSearchSession(owner, player, inventory, searcher, container, loot, callback, isFakeContainer) { FromInventory = fromInventory };
             _session = session;
             session.Start(EnsurePanel());
             return true;
@@ -258,7 +258,15 @@ namespace QuickSearch
                     result = InputNode.ETranslateResult.Block;
                     return true;
                 case ECommand.ToggleInventory:
-                    session.ExpandToInventory();
+                    if (session.FromInventory)
+                    {
+                        // The inventory has been opened and closed from this card already: Tab now puts the card away.
+                        session.Close("Tab after the inventory");
+                    }
+                    else
+                    {
+                        session.ExpandToInventory();
+                    }
                     result = InputNode.ETranslateResult.BlockAll;
                     return true;
                 case ECommand.Escape:
@@ -323,7 +331,7 @@ namespace QuickSearch
             bool back = false;
             try
             {
-                back = CanReturn(owner, container, item) && StartSession(owner, container, item, callback, fake);
+                back = CanReturn(owner, container, item) && StartSession(owner, container, item, callback, fake, fromInventory: true);
             }
             catch (Exception e)
             {
