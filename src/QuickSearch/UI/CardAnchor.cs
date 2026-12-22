@@ -36,7 +36,7 @@ namespace QuickSearch.UI
         }
 
         /// <summary>Gap between the container's bounds and the card's near edge.</summary>
-        private const float Gap = 0.10f;
+        private const float Gap = 0.02f;
 
         /// <summary>About how far the card reaches out from its near edge at arm's length.</summary>
         private const float CardReach = 0.40f;
@@ -44,7 +44,7 @@ namespace QuickSearch.UI
         private const float RecheckInterval = 0.2f;
 
         /// <summary>The card's middle sits at least this far above the container's base, so a box or body on the floor doesn't put the card in the floor.</summary>
-        private const float MinLift = 0.6f;
+        private const float MinLift = 0.5f;
 
         /// <summary>...but never higher than this far below the eyes, so a crouching player still sees it ahead.</summary>
         private const float BelowEye = 0.25f;
@@ -217,13 +217,104 @@ namespace QuickSearch.UI
             return v.sqrMagnitude > 0.0001f ? v.normalized : Vector3.right;
         }
 
-        private static Vector3 NearEdge(Side side, Bounds bounds, Vector3 right, Vector3 eye)
+        private readonly Vector3[] _edge = new Vector3[8];
+
+        /// <summary>
+        /// The card's near edge right beside the container as the player sees it. The container's own
+        /// box is measured, not the box around it along the world's axes: that one is far wider than a
+        /// container standing at an angle.
+        /// </summary>
+        private Vector3 BesideEdge(Vector3 outward, Bounds bounds, Vector3 eye)
+        {
+            Vector3 centre = bounds.center;
+            Vector3 spot = Lift(centre, bounds, eye);
+            float dx = centre.x - eye.x, dy = centre.y - eye.y, dz = centre.z - eye.z;
+            float length = (float)System.Math.Sqrt(dx * dx + dy * dy + dz * dz);
+            bool sighted = length > AnchorMath.MinDepth;
+            if (sighted)
+            {
+                dx /= length;
+                dy /= length;
+                dz /= length;
+            }
+            float reach = 0f;
+            float slope = 0f;
+            foreach (Collider collider in _colliders)
+            {
+                if (collider == null)
+                {
+                    continue;
+                }
+                Corners(collider);
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 c = _edge[i];
+                    float fromMiddle = (c.x - centre.x) * outward.x + (c.z - centre.z) * outward.z;
+                    if (fromMiddle > reach)
+                    {
+                        reach = fromMiddle;
+                    }
+                    float depth = (c.x - eye.x) * dx + (c.y - eye.y) * dy + (c.z - eye.z) * dz;
+                    if (depth < AnchorMath.MinDepth)
+                    {
+                        sighted = false;
+                        continue;
+                    }
+                    float side = ((c.x - eye.x) * outward.x + (c.z - eye.z) * outward.z) / depth;
+                    if (side > slope)
+                    {
+                        slope = side;
+                    }
+                }
+            }
+            float spotDepth = (spot.x - eye.x) * dx + (spot.y - eye.y) * dy + (spot.z - eye.z) * dz;
+            float offset = AnchorMath.EdgeOffset(sighted ? slope : 0f, spotDepth, reach, Gap);
+            spot.x += outward.x * offset;
+            spot.z += outward.z * offset;
+            return spot;
+        }
+
+        /// <summary>The collider's eight corners into <see cref="_edge"/>: turned with it for a box, else its bounds.</summary>
+        private void Corners(Collider collider)
+        {
+            BoxCollider box = collider as BoxCollider;
+            Transform turned = box != null ? box.transform : null;
+            Vector3 centre, half;
+            if (box != null)
+            {
+                centre = box.center;
+                half = box.size;
+                half.x *= 0.5f;
+                half.y *= 0.5f;
+                half.z *= 0.5f;
+            }
+            else
+            {
+                Bounds around = collider.bounds;
+                centre = around.center;
+                half = around.extents;
+            }
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 corner = centre;
+                corner.x += (i & 1) == 0 ? half.x : -half.x;
+                corner.y += (i & 2) == 0 ? half.y : -half.y;
+                corner.z += (i & 4) == 0 ? half.z : -half.z;
+                _edge[i] = turned != null ? turned.TransformPoint(corner) : corner;
+            }
+        }
+
+        private Vector3 NearEdge(Side side, Bounds bounds, Vector3 right, Vector3 eye)
         {
             Vector3 outward = Outward(side, right);
+            if (side != Side.Above)
+            {
+                return BesideEdge(outward, bounds, eye);
+            }
             Vector3 e = bounds.extents;
             float reach = Mathf.Abs(e.x * outward.x) + Mathf.Abs(e.y * outward.y) + Mathf.Abs(e.z * outward.z);
             Vector3 point = bounds.center + outward * (reach + Gap);
-            return side == Side.Above ? point : Lift(point, bounds, eye);
+            return point;
         }
 
         /// <summary>Raises a spot beside a low container (a weapon box or a body on the floor) to a height the card can hang at.</summary>

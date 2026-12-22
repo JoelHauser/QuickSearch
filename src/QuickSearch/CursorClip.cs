@@ -34,6 +34,17 @@ namespace QuickSearch
         private static extern IntPtr GetActiveWindow();
 
         [DllImport("user32.dll")]
+        private static extern bool GetClipCursor(out RECT rect);
+
+        private static bool _reported;
+
+        /// <summary>Report again for the next card (diagnostics).</summary>
+        public static void ReportNext()
+        {
+            _reported = false;
+        }
+
+        [DllImport("user32.dll")]
         private static extern bool ClientToScreen(IntPtr window, ref POINT point);
 
         [DllImport("user32.dll")]
@@ -72,7 +83,10 @@ namespace QuickSearch
                     Release();
                     return;
                 }
-                if (_clipped && rect.Left == _last.Left && rect.Top == _last.Top && rect.Right == _last.Right && rect.Bottom == _last.Bottom)
+                // Unity confines the cursor to the game window itself (the game uses its Confined
+                // mode) and re-applies that when it likes: whatever clip is in force is checked every
+                // frame and the card's put back if it was replaced.
+                if (_clipped && GetClipCursor(out RECT current) && Same(current, rect))
                 {
                     return;
                 }
@@ -81,6 +95,12 @@ namespace QuickSearch
                     _clipped = true;
                     _last = rect;
                 }
+                if (!_reported && Diagnostics.Enabled)
+                {
+                    _reported = true;
+                    GetClipCursor(out RECT held);
+                    Diagnostics.Debug("Cursor kept on the card: asked " + Describe(rect) + ", holds " + Describe(held) + ", Unity lock " + Cursor.lockState + ".");
+                }
             }
             catch (Exception e)
             {
@@ -88,6 +108,10 @@ namespace QuickSearch
                 Release();
             }
         }
+
+        private static bool Same(RECT a, RECT b) => a.Left == b.Left && a.Top == b.Top && a.Right == b.Right && a.Bottom == b.Bottom;
+
+        private static string Describe(RECT r) => "(" + r.Left + "," + r.Top + ")-(" + r.Right + "," + r.Bottom + ")";
 
         public static void Release()
         {

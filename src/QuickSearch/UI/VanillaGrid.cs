@@ -120,7 +120,7 @@ namespace QuickSearch.UI
         private const float LayoutHeight = 1400f;
 
         /// <summary>Space kept around the grids, as the loot screen leaves it.</summary>
-        private const float Margin = 4f;
+        private const float Margin = 1f;
 
         private static bool _measureReported;
         private static bool _gridReported;

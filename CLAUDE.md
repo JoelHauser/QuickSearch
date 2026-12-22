@@ -8,7 +8,16 @@ https://github.com/JoelHauser/quicklootr (the repo is "quicklootr", the mod "Qui
 How it works and why: `docs/TECHNICAL.md`. Read it before changing a hook. What changed per
 version: `CHANGELOG.md`.
 
-## State (2026-12-21)
+## State (2026-12-22)
+
+**0.4.8 built and packed, not yet run in game.** Clicks never reached the hosted grid (0 raycast hits, 0.4.5 and the
+5.0 port) because every pooled row has its own `CanvasGroup` with `blocksRaycasts = false`; the Host row now turns it on
+(`TakesClicks`). The card's near edge now sits at the container's visible edge (`CardAnchor.BesideEdge`, `UI/AnchorMath.cs`):
+collider corners instead of the world-aligned box, corrected for a raised card being nearer the eyes; Gap 0.02 m, MinLift
+0.5 m (0.6 looked far, none sat in the floor). In the Loot screen style a plain left click does nothing, as in the game:
+Ctrl+click moves, drag moves, right click is the menu; with the pointer key set to hold, Alt+click = the game's Equip.
+
+## Earlier state (2026-12-21)
 
 **0.4.5 on main, installed in H:\SPT4.1.X FIKA, not yet run in game.** Joel raids from the FIKA
 install; his config has Card style = LootScreen. 13/13 unit tests pass. GitHub still has only the

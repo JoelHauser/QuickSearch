@@ -1108,6 +1108,10 @@ namespace QuickSearch
             {
                 _pointerShown = active;
                 _panel?.ShowPointer(active);
+                if (active)
+                {
+                    CursorClip.ReportNext();
+                }
                 // The game's own views take the cursor's clicks, drags and right-clicks directly;
                 // its own hover highlight replaces the wheel's outline while the cursor is up.
                 _panel?.SetInteractive(active && _hostsUp);
@@ -1222,7 +1226,14 @@ namespace QuickSearch
                 Try(host.Close, "close a loot view");
             }
             _hosts.Clear();
-            Try(() => ItemUiContext.Instance?.CloseAllWindows(), "close the game's item windows");
+            try
+            {
+                ItemUiContext.Instance?.CloseAllWindows();
+            }
+            catch (Exception)
+            {
+                // The game's 'close all' throws on a window it never made in raid; nothing is open.
+            }
             _panel?.SetInteractive(false);
         }
 
@@ -1373,6 +1384,10 @@ namespace QuickSearch
                 {
                     text.Append(' ').Append(hits[i].gameObject != null ? hits[i].gameObject.name : "?")
                         .Append(" [").Append(hits[i].module != null ? hits[i].module.name : "?").Append("];");
+                }
+                if (_panel != null)
+                {
+                    text.Append(" | ").Append(_panel.DescribeClick(Input.mousePosition));
                 }
                 Diagnostics.Debug(text.ToString());
             }

@@ -584,10 +584,11 @@ namespace QuickSearch.UI
             // tile, its label above its grid, laid side by side and wrapping, like the furniture.
             _tileMode = headings > 1 && (widest > 0 || hosts > 0);
             // The game's views are drawn at their own size, scaled down to fit the card (never up).
+            // In a group, small enough that cells match the Grid style's tiles and drawers sit side by side.
             _hostScale = 1f;
             if (hosts > 0 && hostMax.x > 1f)
             {
-                _hostScale = Mathf.Min(1f, (Width - 2f * Pad) / hostMax.x);
+                _hostScale = Mathf.Min(_tileMode ? TileMaxCell / GameCell : 1f, (Width - 2f * Pad) / hostMax.x);
                 if (hosts == 1 && hostMax.y > 1f)
                 {
                     _hostScale = Mathf.Min(_hostScale, MaxHostHeight / hostMax.y);
@@ -776,6 +777,8 @@ namespace QuickSearch.UI
 
         // ---- group tiles (grid style, more than one container) ----------------------------
         private const float TileMaxCell = 40f;
+        /// <summary>The game's grid cell, in its own units (63 per cell including the border).</summary>
+        private const float GameCell = 63f;
         private const float TileHeading = 16f;
         private const float TileGapX = 16f;
         private const float TileGapY = 12f;
@@ -1296,6 +1299,43 @@ namespace QuickSearch.UI
             }
             _frame.SetAsLastSibling();
         }
+        /// <summary>Diagnostics: what the card's own click-checker sees at a screen point.</summary>
+        public string DescribeClick(Vector2 position)
+        {
+            var text = new System.Text.StringBuilder();
+            Canvas own = GetComponent<Canvas>();
+            GraphicRaycaster raycaster = GetComponent<GraphicRaycaster>();
+            text.Append("card canvas ").Append(own != null ? own.renderMode.ToString() : "none")
+                .Append(", camera ").Append(own != null && own.worldCamera != null ? own.worldCamera.name : "none")
+                .Append("; root ").Append(_rootCanvas != null ? _rootCanvas.name + " " + _rootCanvas.renderMode + " camera " + (_rootCanvas.worldCamera != null ? _rootCanvas.worldCamera.name : "none") : "unknown")
+                .Append("; group alpha ").Append(_group.alpha.ToString("F2")).Append(" blocks ").Append(_group.blocksRaycasts)
+                .Append(" ignoresParents ").Append(_group.ignoreParentGroups)
+                .Append("; raycaster ").Append(raycaster != null && raycaster.isActiveAndEnabled ? "on" : "OFF");
+            if (raycaster != null && UnityEngine.EventSystems.EventSystem.current != null)
+            {
+                var data = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current) { position = position };
+                var hits = new List<UnityEngine.EventSystems.RaycastResult>();
+                raycaster.Raycast(data, hits);
+                text.Append(", card hits ").Append(hits.Count);
+                for (int i = 0; i < hits.Count && i < 4; i++)
+                {
+                    text.Append(' ').Append(hits[i].gameObject.name);
+                }
+            }
+            int blocked = 0;
+            foreach (CanvasGroup group in GetComponentsInChildren<CanvasGroup>(false))
+            {
+                if (group != _group && (!group.blocksRaycasts || !group.interactable))
+                {
+                    if (blocked++ < 4)
+                    {
+                        text.Append("; group ").Append(group.name).Append(" blocks ").Append(group.blocksRaycasts).Append(" interactable ").Append(group.interactable);
+                    }
+                }
+            }
+            return text.ToString();
+        }
+
         /// <summary>The card's rectangle in screen pixels (for keeping the cursor on it).</summary>
         public bool TryGetScreenRect(out Rect screen)
         {
@@ -1330,6 +1370,17 @@ namespace QuickSearch.UI
             mask.enabled = on;
         }
 
+        /// <summary>
+        /// A row's own group refuses the mouse for everything inside it. The row holding the game's view must
+        /// not, or no click ever reaches the items (whether the card takes clicks at all is
+        /// <see cref="SetInteractive"/>'s).
+        /// </summary>
+        private static void TakesClicks(RowView row, bool on)
+        {
+            row.Group.blocksRaycasts = on;
+            row.Group.interactable = on;
+        }
+
         /// <summary>Puts a pooled row back to the list layout before it is drawn as anything.</summary>
         private static void ResetLayout(RowView row)
         {
@@ -1346,6 +1397,7 @@ namespace QuickSearch.UI
             {
                 row.Unsearched.SetActive(false);
             }
+            TakesClicks(row, false);
             row.Underline.rectTransform.sizeDelta = new Vector2(-2f * Pad, 1f);
             Clip(row, false);
             row.Left.gameObject.SetActive(true);
@@ -1466,6 +1518,7 @@ namespace QuickSearch.UI
                         model.Host.localScale = new Vector3(_hostScale, _hostScale, 1f);
                     }
                     Clip(row, true);
+                    TakesClicks(row, true);
                     return;
 
                 case PanelRow.RowKind.Heading when _tileMode:
@@ -2026,6 +2079,17 @@ namespace QuickSearch.UI
                 return;
             }
             ApplyOpacity();
+            if (_rootCanvas == null)
+            {
+                Canvas own = _rect.GetComponent<Canvas>() ?? _rect.GetComponentInParent<Canvas>();
+                _rootCanvas = own != null ? own.rootCanvas : null;
+                // The card's own canvas must know the HUD's camera, or its click-checker
+                // treats it as an overlay and looks in the wrong place.
+                if (own != null && _rootCanvas != null && own != _rootCanvas)
+                {
+                    own.worldCamera = _rootCanvas.worldCamera;
+                }
+            }
 
             Vector2 size = _rect.sizeDelta;
             float distanceScale = 1f;
@@ -2043,11 +2107,6 @@ namespace QuickSearch.UI
                 if (world != null && _anchor.TryGetAnchor(world, out Vector3 point, out side))
                 {
                     Vector3 screen = world.WorldToScreenPoint(point);
-                    if (_rootCanvas == null)
-                    {
-                        Canvas own = _rect.GetComponentInParent<Canvas>();
-                        _rootCanvas = own != null ? own.rootCanvas : null;
-                    }
                     Camera uiCamera = _rootCanvas != null && _rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay
                         ? _rootCanvas.worldCamera
                         : null;
