@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.14 (unreleased)
+
+- Changing a part or magazine of the weapon in your hands from the card can no longer leave your hands stuck: a change that hangs is finished after 8 seconds and logged.
+- Your hands stay in the looting pose after using an item or equipping a weapon with the card open.
+
 ## 0.4.13 (unreleased)
 
 - Tab closes the card once it has come back from the inventory: Tab opens the inventory, Tab closes it, Tab closes the card. The hints on the card say so.
