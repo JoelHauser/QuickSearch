@@ -10,6 +10,9 @@ version: `CHANGELOG.md`.
 
 ## State (2026-12-22)
 
+**0.4.16 change (built, tested, not yet run):** the 5PT lock was a hung melee swing (inferred from the 17:15 raid log, 2026-12-22): KnifeController.Kick has
+no FastForward and ignores SetInventoryOpened, same code in 4.1. MeleeGuard.cs + HandsWatch.WatchSwing, ported from spt-5.0 41b6a59. Never seen in FIKA.
+
 **0.4.15 change (built, tested, not yet run):** second stuck raid in 5PT (2026-12-22 16:43): no weapon keys, no melee, no item moves, and
 0.4.14's HandsWatch logged nothing. CAUSE STILL NOT PROVEN. What fits: `Player.ProcessStatus` never back to None (`InventoryController.Locked`;
 every `CheckAction` fails), or a hanging `InOutHandsProcessEventArgs` (raised while a part of the held weapon changes; not an

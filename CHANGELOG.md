@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.16 (unreleased)
+
+- With a melee weapon in the hands, a swing around the moment the card took or released the hands could hang, and the next weapon change then locked everything. No swing starts in that moment any more, and one that still hangs is ended after 4 seconds.
+
 ## 0.4.15 (unreleased)
 
 - Weapons, melee, items and the inventory can no longer stay locked for the rest of a raid after using the card: a hands change that hangs is finished after a few seconds (8, or 15 for an item event) and logged.

@@ -314,6 +314,11 @@ namespace QuickSearch
                     __result = result;
                     return false;
                 }
+                if (QuickSearchController.BlocksMelee(command))
+                {
+                    __result = InputNode.ETranslateResult.Block;
+                    return false;
+                }
             }
             catch (Exception e)
             {

@@ -34,6 +34,7 @@ namespace QuickSearch
         private static float _armedUntil;
 
         private static QuickSearchSession _session;
+        private static Player _lastPlayer;
         private static QuickSearchPanel _panel;
         private static ActionPanel _actionPanel;
 
@@ -182,6 +183,9 @@ namespace QuickSearch
 
         /// <summary>The cursor is up over the card.</summary>
         public static bool PointerUp => _session != null && _session.PointerActive;
+
+        /// <summary>A swing right before or after a card (its hands still in, or coming out of, the looting pose).</summary>
+        public static bool BlocksMelee(ECommand command) => MeleeGuard.Blocks(_session != null ? _session.Player : _lastPlayer, command);
 
         /// <summary>From both input hooks. True: the command was Quick Search's.</summary>
         public static bool TryHandleCommand(ECommand command, out InputNode.ETranslateResult result)
@@ -444,6 +448,10 @@ namespace QuickSearch
                 }
             }
             HandsWatch.Tick(_session?.Player);
+            if (_session != null)
+            {
+                _lastPlayer = _session.Player;
+            }
 
             if (_panel != null)
             {

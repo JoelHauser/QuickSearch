@@ -9,7 +9,7 @@
     <Nullable>disable</Nullable>
 
     <!-- Must match QuickSearchPlugin.PluginVersion; pack.ps1 refuses to pack if they differ. -->
-    <Version>0.4.15</Version>
+    <Version>0.4.16</Version>
 
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>

@@ -201,7 +201,7 @@ namespace QuickSearch
 
             // What the loot screen does on opening: the hands go into the inventory pose, which
             // also blocks firing and aiming, exactly as while the loot screen is up.
-            _player.SetInventoryOpened(true);
+            MeleeGuard.SetPose(_player, true);
             _inventoryFlagSet = true;
             AllowLoading(true);
 
@@ -407,7 +407,7 @@ namespace QuickSearch
                 return;
             }
             _poseCheckAt = Time.unscaledTime + 0.5f;
-            _player.SetInventoryOpened(true);
+            MeleeGuard.SetPose(_player, true);
             if (Diagnostics.States)
             {
                 Diagnostics.Debug("The hands had left the looting pose: put back.");
@@ -544,7 +544,7 @@ namespace QuickSearch
             {
                 _inventoryFlagSet = false;
                 AllowLoading(false);
-                _player.SetInventoryOpened(false);
+                MeleeGuard.SetPose(_player, false);
             }
         }
 
@@ -2002,7 +2002,7 @@ namespace QuickSearch
             {
                 if (!_inventoryFlagSet && _player != null)
                 {
-                    _player.SetInventoryOpened(true);
+                    MeleeGuard.SetPose(_player, true);
                     _inventoryFlagSet = true;
                     AllowLoading(true);
                 }

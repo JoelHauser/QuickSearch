@@ -20,6 +20,8 @@ namespace QuickSearch
         private const float TooLong = 8f;
         /// <summary>A reload keeps its item events open while it runs, and a belt takes a while.</summary>
         private const float TooLongEvent = 15f;
+        /// <summary>A swing takes about a second.</summary>
+        private const float TooLongSwing = 4f;
         private const float ForceAfter = 2f;
         private const float Interval = 0.25f;
 
@@ -38,6 +40,7 @@ namespace QuickSearch
         private static float _blockSince;
         private static int _blockStep;
         private static float _next;
+        private static float _swingSince = -1f;
 
         /// <param name="cardPlayer">The player while a card is open, else null.</param>
         public static void Tick(Player cardPlayer)
@@ -65,6 +68,7 @@ namespace QuickSearch
             {
                 Player.FirearmController weapon = _player.HandsController as Player.FirearmController;
                 bool changing = WatchChange(weapon, cardPlayer != null, now);
+                WatchSwing(now);
                 WatchBlock(changing, now);
             }
             catch (Exception e)
@@ -81,6 +85,27 @@ namespace QuickSearch
             _ended = false;
             _block = null;
             _blockStep = 0;
+            _swingSince = -1f;
+        }
+
+        /// <summary>A melee swing whose end never comes: the next weapon change waits for it and locks everything.</summary>
+        private static void WatchSwing(float now)
+        {
+            Player.KnifeController knife = MeleeGuard.Swinging(_player);
+            if (knife == null)
+            {
+                _swingSince = -1f;
+            }
+            else if (_swingSince < 0f)
+            {
+                _swingSince = now;
+            }
+            else if (now - _swingSince > TooLongSwing)
+            {
+                _swingSince = now;
+                Diagnostics.Warning("A melee swing has hung for " + TooLongSwing + " s (" + DescribeHands() + "). Ending it.");
+                MeleeGuard.End(_player, knife);
+            }
         }
 
         private static bool WatchChange(Player.FirearmController weapon, bool cardOpen, float now)
