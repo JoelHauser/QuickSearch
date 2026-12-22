@@ -403,10 +403,12 @@ namespace QuickSearch
         /// <summary>
         /// With new hands (an item used, a weapon equipped) the game asks whether its inventory screen is up and, as
         /// it isn't, takes them out of the looting pose. The card is still up, so put them back, as the loot screen has it.
+        /// Never in the middle of the change: it could cut off the animation the game waits for.
         /// </summary>
         private void KeepPose()
         {
-            if (!_inventoryFlagSet || _player.IsInventoryOpened || _player.HandsController == null || Time.unscaledTime < _poseCheckAt)
+            if (!_inventoryFlagSet || _player.IsInventoryOpened || _player.HandsController == null || Time.unscaledTime < _poseCheckAt
+                || _player.ProcessStatus != Player.EProcessStatus.None)
             {
                 return;
             }
@@ -1145,6 +1147,15 @@ namespace QuickSearch
             _panel.SetTakeAllFill(charge, progress);
         }
 
+        /// <summary>A part dragged off a weapon and dropped off the card.</summary>
+        public void TakeDropped(Item item)
+        {
+            if (_transferring == null && !_takeAll)
+            {
+                TryTake(item);
+            }
+        }
+
         public void TakeSelected()
         {
             if (!IsInteractive)
@@ -1856,7 +1867,7 @@ namespace QuickSearch
             return false;
         }
 
-        private void Notify(string text)
+        public void Notify(string text)
         {
             if (string.IsNullOrEmpty(text))
             {

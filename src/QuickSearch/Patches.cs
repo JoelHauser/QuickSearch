@@ -76,13 +76,14 @@ namespace QuickSearch
             }
         }
 
-        /// <summary>7-9: the game's own item handling under the card's cursor. Each optional: one that can't be hooked leaves
+        /// <summary>7-10: the game's own item handling under the card's cursor. Each optional: one that can't be hooked leaves
         /// the rest working.</summary>
         public static void ApplyItemInput()
         {
             Optional(Declared(typeof(ItemView), nameof(ItemView.OnClick), 3), m => new ItemClickPatch(m), "ItemView.OnClick");
             Optional(Declared(typeof(DraggedItemView), nameof(DraggedItemView.OnDrag), 1), m => new ItemDragPatch(m), "DraggedItemView.OnDrag");
             Optional(Declared(typeof(ItemView), nameof(ItemView.ProcessItem), 2), m => new ItemDropPatch(m), "ItemView.ProcessItem");
+            Optional(Declared(typeof(SlotView), nameof(SlotView.HighlightItemViewPosition), 3), m => new SlotColourPatch(m), "SlotView.HighlightItemViewPosition");
         }
 
         private static void Optional(MethodInfo target, Func<MethodBase, QuickSearchPatch> make, string name)
@@ -182,63 +183,31 @@ namespace QuickSearch
             }
         }
 
-        private static int _dropsReported;
-        private static int _slotDropsReported;
 
-        /// <summary>
-        /// A drop while the card is open, with one of the game's windows up or onto a slot: what the game says to it, always
-        /// logged until changing parts from the card is confirmed on SPT 5. Asks the question the game is about to ask itself.
-        /// </summary>
-        private static void ReportSlotDrop(DragItemContext dragged, PointerEventData eventData)
-        {
-            if (!QuickSearchController.IsActive || dragged == null || _slotDropsReported >= 60)
-            {
-                return;
-            }
-            UnityEngine.GameObject over = eventData?.pointerEnter;
-            SlotView slot = over != null ? over.GetComponentInParent<SlotView>() : null;
-            if (slot == null && !QuickSearchController.GameWindowOpen())
-            {
-                return;
-            }
-            _slotDropsReported++;
-            string text = "Part drop: " + dragged.Item?.TemplateId + " on ";
-            if (slot == null || slot.Slot == null)
-            {
-                text += over != null ? over.name : "nothing";
-            }
-            else
-            {
-                bool accepted = slot.CanAccept(dragged, null, out var operation);
-                var error = operation?.Error;
-                text += "slot " + slot.Slot.ID + (slot.Slot.ContainedItem != null ? " (occupied)" : " (empty)") + ": "
-                    + (accepted ? "accepted" : "refused") + (error != null ? ", " + error.GetIl2CppType().Name + ": " + error.ToString() : "");
-            }
-            QuickSearchPlugin.Logger.LogInfo(text + ".");
-        }
-
-        /// <summary>9. ItemView.ProcessItem (diagnostics): what a drag was dropped on.</summary>
-        private static void ItemDropPrefix(DragItemContext dragItemContext, PointerEventData eventData)
+        /// <summary>9. ItemView.ProcessItem: what a drag was dropped on (<see cref="PartDrops"/>).</summary>
+        private static bool ItemDropPrefix(ItemView __instance, DragItemContext dragItemContext, PointerEventData eventData)
         {
             try
             {
-                ReportSlotDrop(dragItemContext, eventData);
-                if (!Diagnostics.Enabled || !QuickSearchController.PointerUp || _dropsReported >= 20)
-                {
-                    return;
-                }
-                _dropsReported++;
-                UnityEngine.GameObject over = eventData?.pointerEnter;
-                ItemView target = over != null ? over.GetComponentInParent<ItemView>() : null;
-                GridView grid = over != null ? over.GetComponentInParent<GridView>() : null;
-                Diagnostics.Debug("Dropped " + dragItemContext?.Item?.TemplateId + " on " + (over != null ? over.name : "nothing")
-                    + (target != null && target.Item != null ? ", item " + target.Item.TemplateId : "")
-                    + (grid != null && dragItemContext != null ? ", cell " + grid.CalculateItemLocation(dragItemContext) : ", no grid")
-                    + ", only the cursor key held: " + PointerKeys.OnlyModifierHeld() + ".");
+                return !PartDrops.TryHandle(__instance, dragItemContext, eventData);
             }
             catch (Exception e)
             {
-                Diagnostics.Debug("Drop report failed: " + e.Message);
+                Diagnostics.Error("Card drop failed; handing it to the game: " + e);
+                return true;
+            }
+        }
+
+        /// <summary>10. SlotView.HighlightItemViewPosition: the colour of a slot a dragged part can change places with.</summary>
+        private static void SlotColourPostfix(SlotView __instance, DragItemContext itemContext, bool preview)
+        {
+            try
+            {
+                PartDrops.Colour(__instance, itemContext, preview);
+            }
+            catch (Exception e)
+            {
+                Diagnostics.Debug("Colouring a slot failed: " + e.Message);
             }
         }
 
@@ -436,7 +405,15 @@ namespace QuickSearch
             internal ItemDropPatch(MethodBase target) : base(target) { }
 
             [PatchPrefix]
-            private static void Prefix(DragItemContext dragItemContext, PointerEventData eventData) => ItemDropPrefix(dragItemContext, eventData);
+            private static bool Prefix(ItemView __instance, DragItemContext dragItemContext, PointerEventData eventData) => ItemDropPrefix(__instance, dragItemContext, eventData);
+        }
+
+        private sealed class SlotColourPatch : QuickSearchTargetPatch
+        {
+            internal SlotColourPatch(MethodBase target) : base(target) { }
+
+            [PatchPostfix]
+            private static void Postfix(SlotView __instance, DragItemContext itemContext, bool preview) => SlotColourPostfix(__instance, itemContext, preview);
         }
 
         private sealed class AxesPatch : QuickSearchTargetPatch

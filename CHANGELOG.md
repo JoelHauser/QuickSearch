@@ -1,7 +1,9 @@
 # Changelog
 
-## 2.0.0 (unreleased; same features as 0.4.14)
+## 2.0.0 (unreleased; same features as 0.4.15)
 
+- Weapons, melee, items and the inventory can no longer stay locked for the rest of a raid after using the card: a hands change that hangs is finished after a few seconds (8, or 15 for an item event) and logged.
+- Weapon parts: dropping a part on a slot that already has one swaps the two, and dropping a part off the card puts it in your own gear.
 - Changing a part or magazine of the weapon in your hands from the card can no longer leave your hands stuck: a change that hangs is finished after 8 seconds and logged.
 - Your hands stay in the looting pose after using an item or equipping a weapon with the card open.
 - Tab closes the card once it has come back from the inventory: Tab opens the inventory, Tab closes it, Tab closes the card. The hints on the card say so.

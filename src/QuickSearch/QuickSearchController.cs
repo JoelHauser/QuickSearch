@@ -42,6 +42,11 @@ namespace QuickSearch
 
         public static bool IsActive => _session != null && _session.IsInteractive;
 
+        /// <summary>A part dropped off the card: taken into the player's own gear, as a take from the card is.</summary>
+        public static void TakeDropped(Item item) => _session?.TakeDropped(item);
+
+        public static void Notify(string text) => _session?.Notify(text);
+
         public static void Arm(GamePlayerOwner owner, LootableContainer container)
         {
             _armedOwner = owner;
