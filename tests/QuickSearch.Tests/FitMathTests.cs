@@ -27,6 +27,15 @@ namespace QuickSearch.Tests
         }
 
         [Fact]
+        public void Cells_are_whole_pixels_and_do_not_switch_back_and_forth()
+        {
+            Assert.Equal(87f, FitMath.SnapCell(86.6f, 0f));
+            Assert.Equal(87f, FitMath.SnapCell(86.4f, 87f));
+            Assert.Equal(87f, FitMath.SnapCell(87.6f, 87f));
+            Assert.Equal(88f, FitMath.SnapCell(87.8f, 87f));
+        }
+
+        [Fact]
         public void An_unknown_screen_size_does_not_collapse_the_card()
         {
             Assert.True(FitMath.GridRoom(0f, 1f, 110f) > 300f);

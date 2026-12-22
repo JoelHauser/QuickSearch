@@ -1212,9 +1212,19 @@ namespace QuickSearch
                     _clicksReported++;
                     ReportClick();
                 }
-                if (onBar && Input.GetMouseButtonUp(0))
+                // The game's menus open over the card: a click on their button must not press the bar behind
+                // it (Discard took everything). Pressed and let go on the bar itself, with nothing in front.
+                if (Input.GetMouseButtonDown(0))
                 {
-                    StartTakeAll("TAKE ALL clicked");
+                    _pressTakeAll = onBar && !QuickSearchController.MenuOpen() && !_panel.CursorCovered();
+                }
+                if (Input.GetMouseButtonUp(0))
+                {
+                    if (_pressTakeAll && onBar)
+                    {
+                        StartTakeAll("TAKE ALL clicked");
+                    }
+                    _pressTakeAll = false;
                 }
                 return;
             }

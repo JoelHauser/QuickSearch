@@ -1060,6 +1060,29 @@ namespace QuickSearch.UI
             return -1;
         }
 
+        /// <summary>One of the game's menus or windows covers the card under the cursor: the click is theirs.</summary>
+        public bool CursorCovered()
+        {
+            UnityEngine.EventSystems.EventSystem events = UnityEngine.EventSystems.EventSystem.current;
+            if (events == null || _rootCanvas == null)
+            {
+                return false;
+            }
+            var data = new UnityEngine.EventSystems.PointerEventData(events) { position = UMath.ToVector2(Input.mousePosition) };
+            var hits = new Il2CppSystem.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
+            events.RaycastAll(data, hits);
+            for (int i = 0; i < hits.Count; i++)
+            {
+                UnityEngine.GameObject hit = hits[i].gameObject;
+                Canvas canvas = hit != null ? hit.GetComponentInParent<Canvas>() : null;
+                if (canvas != null && canvas.rootCanvas != _rootCanvas && canvas.rootCanvas.sortingOrder > _rootCanvas.sortingOrder)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private bool _tooltipShown;
         private static bool _tooltipChecked;
 
@@ -2046,7 +2069,7 @@ namespace QuickSearch.UI
             }
         }
 
-        private static void Apply(RowView row)
+        private void Apply(RowView row)
         {
             if (row.Width > 0f)
             {
@@ -2054,7 +2077,7 @@ namespace QuickSearch.UI
                 row.Rect.anchorMin = row.Rect.anchorMax = new Vector2 { x = 0f, y = 1f };
                 row.Rect.pivot = new Vector2 { x = 0f, y = 1f };
                 row.Rect.sizeDelta = new Vector2 { x = row.Width, y = row.Height };
-                row.Rect.anchoredPosition = new Vector2 { x = row.X, y = -row.Y };
+                row.Rect.anchoredPosition = new Vector2 { x = Snapped(row.X), y = -Snapped(row.Y) };
             }
             else
             {
@@ -2216,13 +2239,90 @@ namespace QuickSearch.UI
             }
             _wasInView = inView;
             _rect.anchoredPosition = _position;
-            _rect.localScale = UMath.Mul(UMath.Vector3One, _scale);
+            float drawn = PixelScale(_scale);
+            _rect.localScale = new Vector3 { x = drawn, y = drawn, z = drawn };
+            SnapToPixels();
 
             float visibility = inView ? 1f : 0f;
             _visibility = Settings.Transitions.Value
                 ? UMath.MoveTowards(_visibility, visibility, Time.unscaledDeltaTime * 8f)
                 : visibility;
             _group.alpha = _alpha * _visibility;
+        }
+
+        // ---- whole pixels --------------------------------------------------------------------
+        // The game's grid lines are about one pixel wide at the card's size. Drawn at fractions of a pixel they
+        // come and go as the card moves, so cells are whole pixels in size and grids start on whole pixels.
+
+        private float _cellPixels;
+
+        /// <summary>Screen pixels per card unit as drawn; 0 when the card isn't drawn straight to the screen.</summary>
+        private float _pixelsPerUnit;
+
+        private float PixelScale(float scale)
+        {
+            float perUnit = _rect.parent != null && _rootCanvas != null && _rootCanvas.renderMode == RenderMode.ScreenSpaceOverlay
+                ? _rect.parent.lossyScale.x
+                : 0f;
+            float cell = 0f;
+            foreach (RowView row in _order)
+            {
+                if (row.Kind == PanelRow.RowKind.Host)
+                {
+                    cell = GameCell * _hostScale;
+                    break;
+                }
+                if (row.Kind == PanelRow.RowKind.Grid)
+                {
+                    cell = _cell;
+                    break;
+                }
+            }
+            if (perUnit > 0f && cell > 0f)
+            {
+                _cellPixels = FitMath.SnapCell(cell * scale * perUnit, _cellPixels);
+                scale = _cellPixels / (cell * perUnit);
+            }
+            float pixels = scale * perUnit;
+            if (UMath.Abs(pixels - _pixelsPerUnit) > 0.0001f)
+            {
+                // The rows sit on whole pixels too: put them there again at this size.
+                _pixelsPerUnit = pixels;
+                _moving = true;
+            }
+            return scale;
+        }
+
+        /// <summary>A row's place inside the card, moved to the nearest whole pixel.</summary>
+        private float Snapped(float units)
+        {
+            return _pixelsPerUnit > 0f ? UMath.Round(units * _pixelsPerUnit) / _pixelsPerUnit : units;
+        }
+
+        /// <summary>Shifts the card by less than a pixel, so its first grid (or its corner) starts on one.</summary>
+        private void SnapToPixels()
+        {
+            if (_pixelsPerUnit <= 0f)
+            {
+                return;
+            }
+            Transform from = _rect;
+            float inset = 0f;
+            foreach (RowView row in _order)
+            {
+                if (row.Kind == PanelRow.RowKind.Host || row.Kind == PanelRow.RowKind.Grid)
+                {
+                    from = row.Rect;
+                    // The hosted view keeps a unit of margin around its grids.
+                    inset = row.Kind == PanelRow.RowKind.Host ? _hostScale : 0f;
+                    break;
+                }
+            }
+            Vector3 corner = from.TransformPoint(new Vector3 { x = inset, y = -inset, z = 0f });
+            Vector3 place = _rect.position;
+            place.x += UMath.Round(corner.x) - corner.x;
+            place.y += UMath.Round(corner.y) - corner.y;
+            _rect.position = place;
         }
 
         /// <summary>The container's centre is on screen (a little margin either way).</summary>
