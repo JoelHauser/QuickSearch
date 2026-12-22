@@ -22,7 +22,8 @@ namespace QuickSearch
         /// <summary>An attack that must not reach the melee weapon now.</summary>
         public static bool Blocks(Player player, ECommand command)
         {
-            if (command != ECommand.ToggleShooting && command != ECommand.ToggleAlternativeShooting)
+            if (command != ECommand.ToggleShooting && command != ECommand.ToggleAlternativeShooting
+                && command != ECommand.PressAlternativeShooting)
             {
                 return false;
             }

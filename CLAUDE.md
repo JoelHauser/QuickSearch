@@ -88,7 +88,13 @@ did not. Cause: UI Fixes' force swap key is Alt (`SwapPatches.IsForceSwapPressed
 - `AnchorMath.SingleCap` 0.40 m: one container's card hangs at most that far from its middle (a body's search collider is
   ~1.7 m long). A crate wider than 0.8 m is therefore overlapped a little at its end. Groups are not capped.
 
-### OPEN: everything locked after inspecting a weapon from the card (5.0 only)
+### SOLVED 2026-12-22: locked after inspecting, and inspect window deaf (both 5.0 only)
+
+- Lock: 5.0 has a new ECommand.PressAlternativeShooting (149, right mouse) that KnifeInputTranslator turns into MakeAlternativeKick. The card did not block it, so right-click > Inspect swung the knife in the looting pose; Kick never ends there. The 17:26 log shows "melee Kick" in the pose. Not in 4.1 (its 0.4.16 guard is a precaution).
+- Deaf inspect window: EInputEnabler.Console (what the card's cursor used) makes UpdateActiveness set interactable/blocksRaycasts false on every item window. The card uses Notes now. Needs a raid to confirm.
+- When porting: diff the ECommand enum; new commands slip past command filters.
+
+### History: everything locked after inspecting a weapon from the card
 
 - Third broken raid 2026-12-22 17:01 with 7adcae33: HandsWatch logged nothing, so it is NOT ProcessStatus and NOT a hands item event.
 - Ruled out by disassembly: UIEventSystem window scopes (InfoWindow.IsModal is false; Window.TranslateInput only blocks when modal), an operation queue (SinglePlayerInventoryController.ExecuteAsync runs synchronously in 5.0), an orphaned (un)load event (only blocks related items).

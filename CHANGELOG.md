@@ -6,7 +6,8 @@
 - The game's inspect and container windows opened from the card are closed one by one with it, so one that fails to close can't leave the rest open.
 - Any weapon action that hangs (not only part changes) is finished after 25 seconds and logged.
 - Logs what the game refuses input for once an item window has been opened from the card.
-- With a melee weapon in the hands, a swing around the moment the card took or released the hands could hang, and the next weapon change then locked everything. No swing starts in that moment any more, and one that still hangs is ended after 4 seconds.
+- Weapon parts, buttons and slots in an inspect window opened from the card can be clicked, dragged and dropped on while the cursor is up.
+- With a melee weapon in the hands, right-clicking an item on the card (to inspect it) also swung the weapon; that swing hung and the next weapon change locked everything. Right-clicks no longer reach the weapon, and a swing that still hangs is ended after 4 seconds.
 - Weapon parts: dropping a part on a slot that already has one swaps the two, and dropping a part off the card puts it in your own gear.
 - Changing a part or magazine of the weapon in your hands from the card can no longer leave your hands stuck: a change that hangs is finished after 8 seconds and logged.
 - Your hands stay in the looting pose after using an item or equipping a weapon with the card open.

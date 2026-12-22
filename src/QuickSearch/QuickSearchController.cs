@@ -201,6 +201,9 @@ namespace QuickSearch
                     return false;
                 case ECommand.ToggleShooting:
                 case ECommand.ToggleAlternativeShooting:
+                // SPT 5 only, sent beside ToggleAlternativeShooting on the right button: a right-click on an item swung
+                // the melee weapon, and that swing hung (KnifeInputTranslator).
+                case ECommand.PressAlternativeShooting:
                 case ECommand.ReloadWeapon:
                 case ECommand.QuickReloadWeapon:
                 case ECommand.CheckAmmo:

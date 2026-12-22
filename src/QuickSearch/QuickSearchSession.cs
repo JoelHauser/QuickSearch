@@ -1471,7 +1471,9 @@ namespace QuickSearch
                 return;
             }
             _eventSystemOn = on;
-            Try(() => UIEventSystem.Instance.SetTemporaryStatus(UIEventSystem.EInputEnabler.Console, on), "switch the game's UI event system");
+            // SPT 5: Notes, not Console. Both switch the event system on, but while Console is set the game makes every item
+            // window (inspect, containers) deaf to the mouse: UIEventSystem.UpdateActiveness and CanProcessWindowInput.
+            Try(() => UIEventSystem.Instance.SetTemporaryStatus(UIEventSystem.EInputEnabler.Notes, on), "switch the game's UI event system");
         }
 
         private int _clicksReported;
