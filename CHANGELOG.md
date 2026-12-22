@@ -2,6 +2,7 @@
 
 ## 2.0.0, second update (unreleased; same as 0.4.9)
 
+- Loading and unloading magazines works on the card, by dragging or from the right-click menu. Closing the card or turning away stops it, as closing the loot screen does.
 - Loot screen style: items can be dragged while Alt is held for the cursor (onto other cells, ammo onto magazines), and an Alt-held click no longer equips.
 - Walking, Ctrl+click and R no longer take the cursor away; letting go of Alt in the middle of a drag or with a menu open doesn't either.
 - The cursor can leave the card while any of the game's item windows is open; Escape closes those first.

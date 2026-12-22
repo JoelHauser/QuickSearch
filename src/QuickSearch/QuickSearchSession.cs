@@ -194,6 +194,7 @@ namespace QuickSearch
             // also blocks firing and aiming, exactly as while the loot screen is up.
             _player.SetInventoryOpened(true);
             _inventoryFlagSet = true;
+            AllowLoading(true);
 
             // SPT 5: one delegate instance per handler, so the interop's managed-event remove finds
             // the delegate it was given on add.
@@ -522,8 +523,26 @@ namespace QuickSearch
             if (_inventoryFlagSet && _player != null)
             {
                 _inventoryFlagSet = false;
+                AllowLoading(false);
                 _player.SetInventoryOpened(false);
             }
+        }
+
+        /// <summary>
+        /// Packing and unloading magazines: the game refuses both, without a word, unless a loot or inventory
+        /// screen is up (InventoryScreen.Show unlocks them, its Close locks them and stops one still running).
+        /// The card does the same while the hands are looting.
+        /// </summary>
+        private void AllowLoading(bool allowed)
+        {
+            Try(() =>
+            {
+                _inventory.SetNextProcessLocked(!allowed);
+                if (!allowed)
+                {
+                    _inventory.StopProcesses();
+                }
+            }, allowed ? "allow loading magazines" : "stop loading magazines");
         }
 
         // ------------------------------------------------------------------ game events
@@ -1955,6 +1974,7 @@ namespace QuickSearch
                 {
                     _player.SetInventoryOpened(true);
                     _inventoryFlagSet = true;
+                    AllowLoading(true);
                 }
             }, "put the hands back to looting");
             if (Diagnostics.States)

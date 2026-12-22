@@ -35,6 +35,11 @@ look), the "Unsearched Panel" child name, the loot-screen view host, legacy `Inp
 
 ### Second update, 2026-12-22 (0.4.9 mirrored)
 
+**The 0.4.10 change is also built, tested and packed; not yet run in game.** Joel's 0.4.9 raid: moving items works, packing and unloading did
+nothing. Cause: `PlayerInventoryController._nextProcessLocked` starts true and only `InventoryScreen.Show` clears it, so
+`LoadMagazine`/`UnloadMagazine` both failed silently. `QuickSearchSession.AllowLoading` clears it with the looting pose and
+sets it again (plus `StopProcesses`) in `RestoreHands`, as the screen's Close does.
+
 **The 0.4.9 changes are built, tested and packed; not yet run in game.** Joel's 0.4.8 raid: clicks and the context menu work, dragging
 did not. Cause: UI Fixes' force swap key is Alt (`SwapPatches.IsForceSwapPressed`), and he holds Alt for the cursor
 (hold mode), so drops on empty cells and ammo onto magazines were refused. UI Fixes is not in 5PT, so that hook is 4.1 only.
