@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.9 (unreleased)
+
+- Loot screen style: items can be dragged while Alt is held for the cursor (onto other cells, ammo onto magazines) with UI Fixes installed, and an Alt-held click no longer equips.
+- Walking, Ctrl+click and R no longer take the cursor away; letting go of Alt in the middle of a drag or with a menu open doesn't either.
+- The cursor can leave the card while any of the game's item windows is open; Escape closes those first.
+- A dragged item is drawn at the size of the grid it is over, so it lands where it is shown.
+- The card stays open while you eat, drink or heal; turning away while doing so closes it.
+- The card hangs closer to bodies and other wide containers.
+
 ## 0.4.8 (unreleased)
 
 - Loot screen style: the mouse works on the items (the card row holding the game's grid refused every click).

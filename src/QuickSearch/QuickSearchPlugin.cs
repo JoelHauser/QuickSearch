@@ -26,7 +26,7 @@ namespace QuickSearch
         public const string PluginName = "Quick Search";
 
         /// <summary>Must match the csproj's Version.</summary>
-        public const string PluginVersion = "0.4.8";
+        public const string PluginVersion = "0.4.9";
 
         internal static ManualLogSource Log;
 
@@ -42,6 +42,7 @@ namespace QuickSearch
             {
                 Patches.Apply(_harmony);
                 Patches.ApplyOptional(_harmony);
+                Patches.ApplyItemInput(_harmony);
             }
             catch (Exception e)
             {

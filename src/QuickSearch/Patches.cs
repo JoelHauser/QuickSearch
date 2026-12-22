@@ -4,7 +4,10 @@ using EFT;
 using EFT.InputSystem;
 using EFT.InventoryLogic;
 using EFT.UI;
+using EFT.UI.DragAndDrop;
 using HarmonyLib;
+using QuickSearch.Compat;
+using UnityEngine.EventSystems;
 
 namespace QuickSearch
 {
@@ -81,6 +84,138 @@ namespace QuickSearch
             catch (Exception e)
             {
                 Diagnostics.Error("Could not hook the mouse for the card pointer; the card works without it: " + e);
+            }
+        }
+
+        private static readonly FieldInfo ItemControllerField = AccessTools.Field(typeof(ItemView), "ItemController");
+
+        /// <summary>7. ItemView.OnClick: with Alt held only to keep the cursor up, a plain click is a plain click, not the game's Alt+click (equip).</summary>
+        private static bool ItemClickPrefix(ItemView __instance, PointerEventData.InputButton button, bool doubleClick)
+        {
+            try
+            {
+                if (button != PointerEventData.InputButton.Left || doubleClick || !QuickSearchController.PointerHeld
+                    || !PointerKeys.IsAlt() || !PointerKeys.OnlyModifierHeld())
+                {
+                    return true;
+                }
+                // What a plain click does in the game: stops this magazine being loaded or unloaded.
+                if (__instance.IsSearched && (__instance.IsBeingLoadedMagazine.Value || __instance.IsBeingUnloadedMagazine.Value))
+                {
+                    (ItemControllerField?.GetValue(__instance) as ItemController)?.StopProcesses();
+                }
+                return false;
+            }
+            catch (Exception e)
+            {
+                Diagnostics.Error("Card click failed; handing it to the game: " + e);
+                return true;
+            }
+        }
+
+        /// <summary>
+        /// 8. DraggedItemView.OnDrag: the dragged icon is drawn at the loot screen's size, but the card's grid is
+        /// smaller, and the game works out the cell from the icon's corner. The icon takes the size of the
+        /// grid it is over, so an item lands where it is shown.
+        /// </summary>
+        private static void ItemDragPrefix(DraggedItemView __instance, PointerEventData eventData)
+        {
+            try
+            {
+                if (!QuickSearchController.PointerUp || eventData == null || eventData.pointerEnter == null)
+                {
+                    return;
+                }
+                GridView grid = eventData.pointerEnter.GetComponentInParent<GridView>();
+                UnityEngine.Transform dragged = __instance.transform;
+                if (grid == null || dragged.parent == null)
+                {
+                    return;
+                }
+                float layer = dragged.parent.lossyScale.x;
+                float scale = layer > 0f ? grid.transform.lossyScale.x / layer : 0f;
+                if (scale > 0.2f && scale < 5f && Math.Abs(dragged.localScale.x - scale) > 0.001f)
+                {
+                    dragged.localScale = new UnityEngine.Vector3 { x = scale, y = scale, z = 1f };
+                }
+            }
+            catch (Exception e)
+            {
+                Diagnostics.Error("Sizing the dragged item failed: " + e);
+            }
+        }
+
+        private static int _dropsReported;
+
+        /// <summary>9. ItemView.ProcessItem (diagnostics): what a drag was dropped on.</summary>
+        private static void ItemDropPrefix(DragItemContext dragItemContext, PointerEventData eventData)
+        {
+            try
+            {
+                if (!Diagnostics.Enabled || !QuickSearchController.PointerUp || _dropsReported >= 20)
+                {
+                    return;
+                }
+                _dropsReported++;
+                UnityEngine.GameObject over = eventData?.pointerEnter;
+                ItemView target = over != null ? over.GetComponentInParent<ItemView>() : null;
+                GridView grid = over != null ? over.GetComponentInParent<GridView>() : null;
+                Diagnostics.Debug("Dropped " + dragItemContext?.Item?.TemplateId + " on " + (over != null ? over.name : "nothing")
+                    + (target != null && target.Item != null ? ", item " + target.Item.TemplateId : "")
+                    + (grid != null && dragItemContext != null ? ", cell " + grid.CalculateItemLocation(dragItemContext) : ", no grid")
+                    + ", only the cursor key held: " + PointerKeys.OnlyModifierHeld() + ".");
+            }
+            catch (Exception e)
+            {
+                Diagnostics.Debug("Drop report failed: " + e.Message);
+            }
+        }
+
+        /// <summary>
+        /// 7-10: the game's own item handling under the card's cursor. Each optional: one that can't be hooked
+        /// leaves the rest working.
+        /// </summary>
+        public static void ApplyItemInput(Harmony harmony)
+        {
+            Optional(harmony, AccessTools.DeclaredMethod(typeof(ItemView), nameof(ItemView.OnClick)), nameof(ItemClickPrefix), null, "ItemView.OnClick");
+            Optional(harmony, AccessTools.DeclaredMethod(typeof(DraggedItemView), nameof(DraggedItemView.OnDrag)), nameof(ItemDragPrefix), null, "DraggedItemView.OnDrag");
+            Optional(harmony, AccessTools.DeclaredMethod(typeof(ItemView), nameof(ItemView.ProcessItem)), nameof(ItemDropPrefix), null, "ItemView.ProcessItem");
+            if (BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue(CompatibilityManager.UIFixesGuid, out BepInEx.PluginInfo uiFixes) && uiFixes.Instance != null)
+            {
+                Type swap = uiFixes.Instance.GetType().Assembly.GetType("UIFixes.SwapPatches");
+                MethodInfo forced = swap != null ? AccessTools.DeclaredMethod(swap, "IsForceSwapPressed", Type.EmptyTypes) : null;
+                Optional(harmony, forced != null && forced.ReturnType == typeof(bool) ? forced : null, null, nameof(ForceSwapPostfix), "UI Fixes' force swap key");
+            }
+        }
+
+        private static void Optional(Harmony harmony, MethodInfo target, string prefix, string postfix, string name)
+        {
+            try
+            {
+                if (target == null)
+                {
+                    Diagnostics.Error(name + " not found: part of the card's mouse handling is off.");
+                    return;
+                }
+                harmony.Patch(target,
+                    prefix: prefix != null ? new HarmonyMethod(typeof(Patches), prefix) : null,
+                    postfix: postfix != null ? new HarmonyMethod(typeof(Patches), postfix) : null);
+            }
+            catch (Exception e)
+            {
+                Diagnostics.Error("Could not hook " + name + "; the card works without it: " + e);
+            }
+        }
+
+        /// <summary>
+        /// 10. UI Fixes' force swap modifier (Alt by default) makes a drag swap items and refuse empty cells and
+        /// magazines. Alt held only for the card's cursor doesn't mean that; the other Alt key still does.
+        /// </summary>
+        private static void ForceSwapPostfix(ref bool __result)
+        {
+            if (__result && QuickSearchController.PointerHeld && PointerKeys.OnlyModifierHeld())
+            {
+                __result = false;
             }
         }
 

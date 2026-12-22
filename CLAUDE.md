@@ -10,6 +10,17 @@ version: `CHANGELOG.md`.
 
 ## State (2026-12-22)
 
+**0.4.9 built, tested and packed; not yet run in game.** Joel's 0.4.8 raid: clicks and the context menu work, dragging
+did not. Cause: UI Fixes' force swap key is Alt (`SwapPatches.IsForceSwapPressed`), and he holds Alt for the cursor
+(hold mode), so drops on empty cells and ammo onto magazines were refused. Fixed by a postfix on that method (only our Alt held = not pressed; the other Alt key still force-swaps).
+- `PointerKeys` reads the key raw (KeyboardShortcut.IsPressed is false while any other key is down).
+- `Patches.ApplyItemInput`: ItemView.OnClick (Alt held only for the cursor = plain click), DraggedItemView.OnDrag (icon takes
+  the scale of the grid under it), ItemView.ProcessItem (diagnostics: "Dropped ... on ...").
+- `HandsTakenAway`: meds/food in hands and the weapon coming back keep the card; drawing a weapon with a key still closes it,
+  except within 3 s of the cursor being up. Turning away while using closes it (`GoAway`).
+- `AnchorMath.SingleCap` 0.40 m: one container's card hangs at most that far from its middle (a body's search collider is
+  ~1.7 m long). A crate wider than 0.8 m is therefore overlapped a little at its end. Groups are not capped.
+
 **0.4.8 built and packed, not yet run in game.** Clicks never reached the hosted grid (0 raycast hits, 0.4.5 and the
 5.0 port) because every pooled row has its own `CanvasGroup` with `blocksRaycasts = false`; the Host row now turns it on
 (`TakesClicks`). The card's near edge now sits at the container's visible edge (`CardAnchor.BesideEdge`, `UI/AnchorMath.cs`):
