@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.11 (unreleased)
+
+- The whole container is always shown: tall ones (a technical supply crate) were cut off at the bottom. A container too tall for the screen is drawn smaller instead.
+
 ## 0.4.10 (unreleased)
 
 - Loading and unloading magazines works on the card, by dragging or from the right-click menu. Closing the card or turning away stops it, as closing the loot screen does.

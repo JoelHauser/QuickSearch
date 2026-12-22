@@ -15,6 +15,7 @@
   <ItemGroup>
     <Compile Include="..\..\src\QuickSearch\SelectionMath.cs" Link="Source\SelectionMath.cs" />
     <Compile Include="..\..\src\QuickSearch\UI\AnchorMath.cs" Link="Source\AnchorMath.cs" />
+    <Compile Include="..\..\src\QuickSearch\UI\FitMath.cs" Link="Source\FitMath.cs" />
   </ItemGroup>
 
   <ItemGroup>

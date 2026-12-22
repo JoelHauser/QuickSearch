@@ -563,6 +563,8 @@ namespace QuickSearch.UI
             int widest = 0;
             int headings = 0;
             int hosts = 0;
+            int grids = 0;
+            int gridRows = 0;
             Vector2 hostMax = Vector2.zero;
             foreach (PanelRow model in rows)
             {
@@ -574,6 +576,8 @@ namespace QuickSearch.UI
                 if (model.Kind == PanelRow.RowKind.Grid)
                 {
                     widest = Mathf.Max(widest, model.GridWidth);
+                    grids++;
+                    gridRows += model.GridHeight;
                 }
                 else if (model.Kind == PanelRow.RowKind.Heading)
                 {
@@ -585,13 +589,14 @@ namespace QuickSearch.UI
             _tileMode = headings > 1 && (widest > 0 || hosts > 0);
             // The game's views are drawn at their own size, scaled down to fit the card (never up).
             // In a group, small enough that cells match the Grid style's tiles and drawers sit side by side.
+            float room = GridRoom();
             _hostScale = 1f;
             if (hosts > 0 && hostMax.x > 1f)
             {
                 _hostScale = Mathf.Min(_tileMode ? TileMaxCell / GameCell : 1f, (Width - 2f * Pad) / hostMax.x);
                 if (hosts == 1 && hostMax.y > 1f)
                 {
-                    _hostScale = Mathf.Min(_hostScale, MaxHostHeight / hostMax.y);
+                    _hostScale = Mathf.Min(_hostScale, Mathf.Min(MaxHostHeight, room - 10f - GridGap) / hostMax.y);
                 }
             }
             float maxCell = _tileMode ? TileMaxCell : MaxCell;
@@ -599,6 +604,17 @@ namespace QuickSearch.UI
             if (_tileMode)
             {
                 PlanTiles(rows);
+                // Shown whole: a tall group is made smaller until all of it fits.
+                for (int tries = 0; tries < 12 && _tilesEnd + 8f > room; tries++)
+                {
+                    _hostScale *= 0.92f;
+                    _cell *= 0.92f;
+                    PlanTiles(rows);
+                }
+            }
+            else if (gridRows > 0)
+            {
+                _cell = Mathf.Min(_cell, Mathf.Max(MinCell, (room - 10f - grids * GridGap) / gridRows));
             }
 
             bool transitions = Settings.Transitions.Value;
@@ -756,7 +772,7 @@ namespace QuickSearch.UI
             }
 
             int maxRows = Settings.MaxRows.Value;
-            _viewportHeight = Mathf.Min(_contentHeight, maxRows * ItemHeight + 8f);
+            _viewportHeight = FitMath.Viewport(_contentHeight, hosts > 0 || grids > 0, room, maxRows * ItemHeight + 8f);
             float footer = string.IsNullOrEmpty(_hints.text) || !_hints.gameObject.activeSelf ? 0f : FooterHeight;
             _viewport.sizeDelta = new Vector2(0f, _viewportHeight);
             _rect.sizeDelta = new Vector2(Width, HeaderHeight + _viewportHeight + TakeAllSpace + footer + 2f);
@@ -867,6 +883,18 @@ namespace QuickSearch.UI
                 y += lineHeight + TileGapY;
                 start = end;
             }
+            _tilesEnd = y;
+        }
+
+        /// <summary>Where the last line of tiles ends.</summary>
+        private float _tilesEnd;
+
+        /// <summary>The most height the grids can have with the whole card (at its largest) on screen.</summary>
+        private float GridRoom()
+        {
+            RectTransform parent = _rect.parent as RectTransform;
+            return FitMath.GridRoom(parent != null ? parent.rect.height : 0f, Settings.CardScale * 1.1f,
+                HeaderHeight + TakeAllHeight + FooterHeight + 2f);
         }
 
         public void SetSelection(int index, bool instant = false)

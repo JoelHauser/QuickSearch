@@ -26,7 +26,7 @@ namespace QuickSearch
         public const string PluginName = "Quick Search";
 
         /// <summary>Must match the csproj's Version.</summary>
-        public const string PluginVersion = "0.4.10";
+        public const string PluginVersion = "0.4.11";
 
         internal static ManualLogSource Log;
 
