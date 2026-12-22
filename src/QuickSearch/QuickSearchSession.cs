@@ -1334,6 +1334,8 @@ namespace QuickSearch
                 return;
             }
             _hostsUp = false;
+            // First, as the loot screen does: a window whose item context is gone may fail to close.
+            Try(WindowInput.CloseItemWindows, "close the game's item windows");
             foreach (VanillaGrid host in _hosts.Values)
             {
                 Try(host.Close, "close a loot view");
@@ -1345,8 +1347,9 @@ namespace QuickSearch
             }
             catch (Exception)
             {
-                // The game's 'close all' throws on a window it never made in raid; nothing is open.
+                // The game's 'close all' throws on a window it never made in raid; the open ones are closed above.
             }
+            WindowInput.ReleaseLeftovers("after the card closed");
             _panel?.SetInteractive(false);
         }
 

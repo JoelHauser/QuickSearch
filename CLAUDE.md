@@ -88,6 +88,13 @@ did not. Cause: UI Fixes' force swap key is Alt (`SwapPatches.IsForceSwapPressed
 - `AnchorMath.SingleCap` 0.40 m: one container's card hangs at most that far from its middle (a body's search collider is
   ~1.7 m long). A crate wider than 0.8 m is therefore overlapped a little at its end. Groups are not capped.
 
+### OPEN: everything locked after inspecting a weapon from the card (5.0 only)
+
+- Third broken raid 2026-12-22 17:01 with 7adcae33: HandsWatch logged nothing, so it is NOT ProcessStatus and NOT a hands item event.
+- Ruled out by disassembly: UIEventSystem window scopes (InfoWindow.IsModal is false; Window.TranslateInput only blocks when modal), an operation queue (SinglePlayerInventoryController.ExecuteAsync runs synchronously in 5.0), an orphaned (un)load event (only blocks related items).
+- Not ruled out: a weapon operation that never returns to Idling (FirearmController.CanExecute, InCanNotBeInterruptedOperation). HandsWatch.WatchOperation now ends one after 25 s.
+- Next log: read "Input state:" (WindowInput.Trace, starts at the first item window opened on a card, one line per change, max 80) and "Key ... changed nothing" lines. Remove both once explained.
+
 ## State (2026-12-21)
 
 **0.4.5 on main, installed in H:\SPT4.1.X FIKA, not yet run in game.** Joel raids from the FIKA

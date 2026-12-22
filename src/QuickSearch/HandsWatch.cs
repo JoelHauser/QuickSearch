@@ -20,6 +20,8 @@ namespace QuickSearch
         private const float TooLong = 8f;
         /// <summary>A reload keeps its item events open while it runs, and a belt takes a while.</summary>
         private const float TooLongEvent = 15f;
+        /// <summary>Longer than any reload, burst or look at a weapon.</summary>
+        private const float TooLongOperation = 25f;
         private const float ForceAfter = 2f;
         private const float Interval = 0.1f;
 
@@ -38,6 +40,8 @@ namespace QuickSearch
         private static float _blockSince;
         private static int _blockStep;
         private static float _next;
+        private static IntPtr _operation;
+        private static float _operationSince;
 
         /// <param name="cardPlayer">The player while a card is open, else null.</param>
         public static void Tick(Player cardPlayer)
@@ -66,6 +70,7 @@ namespace QuickSearch
                 Player.FirearmController weapon = _player.HandsController.TryCast<Player.FirearmController>();
                 bool changing = WatchChange(weapon, cardPlayer != null, now);
                 WatchBlock(changing, now);
+                WatchOperation(changing ? null : weapon, now);
             }
             catch (Exception e)
             {
@@ -81,6 +86,40 @@ namespace QuickSearch
             _ended = false;
             _block = null;
             _blockStep = 0;
+            _operation = IntPtr.Zero;
+        }
+
+        /// <summary>
+        /// Any other thing the weapon is doing (a look, a check, a reload) that never ends: until it is idle again the game
+        /// refuses weapon changes, melee and the item moves that need the hands (FirearmController.CanExecute).
+        /// </summary>
+        private static void WatchOperation(Player.FirearmController weapon, float now)
+        {
+            Player.FirearmController.FirearmOperation operation = weapon != null ? weapon.CurrentOperation : null;
+            if (operation == null || IsIdle(operation) || operation.TryCast<Player.FirearmController.FireOperationBase>() != null)
+            {
+                _operation = IntPtr.Zero;
+                return;
+            }
+            if (operation.Pointer != _operation)
+            {
+                _operation = operation.Pointer;
+                _operationSince = now;
+                return;
+            }
+            if (now - _operationSince > TooLongOperation)
+            {
+                _operationSince = now;
+                Diagnostics.Warning("The weapon has been in " + operation.GetIl2CppType().Name + " for " + TooLongOperation + " s (" + DescribeHands() + "). Finishing it.");
+                weapon.FastForwardCurrentState();
+            }
+        }
+
+        private static bool IsIdle(Player.FirearmController.FirearmOperation operation)
+        {
+            return (operation.TryCast<Player.FirearmController.Idling>() != null || operation.TryCast<Player.FirearmController.LauncherIdling>() != null)
+                && operation.TryCast<Player.FirearmController.UtilityOperation>() == null
+                && operation.TryCast<Player.FirearmController.LauncherUtilityOperation>() == null;
         }
 
         private static bool WatchChange(Player.FirearmController weapon, bool cardOpen, float now)

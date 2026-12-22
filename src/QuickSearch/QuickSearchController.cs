@@ -33,6 +33,7 @@ namespace QuickSearch
         private static float _armedUntil;
 
         private static QuickSearchSession _session;
+        private static Player _lastPlayer;
         private static QuickSearchPanel _panel;
         private static ActionPanel _actionPanel;
 
@@ -436,6 +437,11 @@ namespace QuickSearch
                 }
             }
             HandsWatch.Tick(_session?.Player);
+            if (_session != null)
+            {
+                _lastPlayer = _session.Player;
+            }
+            WindowInput.Tick(_lastPlayer, _session != null);
 
             if (_panel != null)
             {
