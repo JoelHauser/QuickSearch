@@ -10,24 +10,18 @@ version: `CHANGELOG.md`.
 
 ## State (2026-12-22)
 
-**0.4.16 change (built, tested, not yet run):** the 5PT lock was a hung melee swing (inferred from the 17:15 raid log, 2026-12-22): KnifeController.Kick has
-no FastForward and ignores SetInventoryOpened, same code in 4.1. MeleeGuard.cs + HandsWatch.WatchSwing, ported from spt-5.0 41b6a59. Never seen in FIKA.
+**LEAVING OFF: 0.4.16 installed in `H:\SPT4.1.X FIKA` 2026-12-22 (`BepInEx\plugins\QuickSearch.dll`), not yet run in raid.** 0.4.13 to 0.4.16 are all
+unrun on 4.1; the last version run there is 0.4.12. No release yet. The 5.0 version is branch `spt-5.0` (worktree `H:\SPTMods\_spt5\QuickLootr`).
 
-**0.4.15 change (built, tested, not yet run):** second stuck raid in 5PT (2026-12-22 16:43): no weapon keys, no melee, no item moves, and
-0.4.14's HandsWatch logged nothing. CAUSE STILL NOT PROVEN. What fits: `Player.ProcessStatus` never back to None (`InventoryController.Locked`;
-every `CheckAction` fails), or a hanging `InOutHandsProcessEventArgs` (raised while a part of the held weapon changes; not an
-`IUninterruptibleEventArgs`, so 0.4.14 couldn't see it). `PlayerInputTranslator.SetSlotItem` refuses both silently. HandsWatch now watches both
-for the rest of the raid after the first card: `FastForwardCurrentOperations`, then 2 s later drops the events and the lock. Log lines: "The
-hands have been held for ...", "Still held by ...", "The hands are free again.". KeepPose never acts while ProcessStatus isn't None.
+**0.4.16:** `MeleeGuard.cs` + `HandsWatch.WatchSwing`. The hands lock of 0.4.14/0.4.15 was found in 5PT: a right-click on the card swung the melee
+weapon through a command only SPT 5 has (`PressAlternativeShooting`), and a swing (`KnifeController.Kick`) in the looting pose never ends; the next weapon
+change waits for it for ever. 4.1 has the same Kick code but not that command, and the lock was never seen in FIKA: here it is a precaution.
 
-**0.4.14 change (built, tested, not yet run):** Joel got stuck ("busy") hands in 5PT after editing a weapon from the card. CAUSE NOT
-PROVEN: no error logged and diagnostics were off. The M4A1's weapon animator (only one checked, 4.1 bundle) can finish part/magazine changes from the idle or the
-looting pose alike, so the pose alone shouldn't hang one. Added: `HandsWatch` (a part/magazine change begun with a card open and running
-over 8 s is ended with `FastForwardCurrentState`; always logs "The hands were stuck ..." with the animation state; a hanging item event is
-only logged) and `KeepPose` (the game drops the looting pose whenever the hands controller changes, as no inventory screen is up).
-Next report of stuck hands: look for those log lines first.
+**0.4.15 and 0.4.14:** safety nets written while looking for that lock, kept: `HandsWatch` ends a part/magazine change over 8 s, a hands lock over 8 s
+and a hands item event over 15 s, and logs a warning only when it does; `KeepPose` puts the looting pose back after the hands change (the game drops it, as no
+inventory screen is up), never while `ProcessStatus` isn't None.
 
-**0.4.13 (built, tested, not yet run):** a card that returned from the inventory closes on Tab (`QuickSearchSession.FromInventory`, set in
+**0.4.13:** a card that returned from the inventory closes on Tab (`QuickSearchSession.FromInventory`, set in
 `ReturnFromInventory`), Joel's request; a card opened from the container still opens the inventory on Tab.
 
 **0.4.12 (installed in FIKA, run in raid 2026-12-22: clean log, Joel: "looks great"):** Joel confirmed 0.4.11 in raid (packing, unloading, attachments, crate shown whole).
@@ -153,14 +147,9 @@ screen pays) and a few unexplained 2-3.5 ms frames outside the measured parts.
 
 ## Next
 
-1. Joel's raid on 0.4.5: do clicks, right-click menu, drag and drop, ammo loading and UI Fixes
-   keys reach the game's grid now ("Click at ..." lines if not); does the card stay laid out as
-   grids grow/shrink; does the cursor stay on the card and come free for the context menu.
-2. Joel said the hosted look "doesn't look polished" (not specified yet): ask what once clicks work.
+1. Joel's first 4.1 raid on 0.4.16: Tab closing a returned card, looting pose after using an item, changing parts of the held weapon, melee out.
+2. Then a release (4.1 and 5.0 together), only on Joel's word.
 3. Grid style still blinks on moves (rebuild on remove/add); only matters if Joel keeps using it.
-4. SPT 5.0 port later: every hook target exists in 1.3.5 and none is inlined (checked
-   2026-12-21); main work is IL2CPP delegates/collections and the in-code UI. Port only once the
-   4.1 design has settled.
 
 ## Build
 
