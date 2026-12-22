@@ -14,9 +14,9 @@ version: `CHANGELOG.md`.
 builds go there; H:\SPT5.X is gone). Built 0 errors against the old SPT5.X interop, SPT IL2CPP analyzer clean, jitcheck
 0 invalid.
 
-**State 2026-12-22: level with 4.1's 0.4.12** (compared file by file; only the UI Fixes hook is 4.1 only). Built against 5PT
-(1.3.5.1-48982, BepInEx be.94), 26 tests pass, jitcheck 483/0 invalid, icallcheck 0 missing, INSTALLED in H:\5PT. The same
-changes are confirmed in raid on 4.1; this 5.0 build has not been run yet.
+**LEAVING OFF 2026-12-22: level with 4.1's 0.4.16** (only the UI Fixes hook is 4.1 only; `PartDrops`, `WindowInput` are 5.0 only). Everything Joel
+tried works in raid (inspect, parts off and on, magazine loading, weapon changes). Installed in H:\5PT: 05a6f35 (f22d1667), which only removes logging from the
+build he ran. Pushed. Not released.
 
 2026-12-22: first run: no clicks on items, card too far from the container. Both fixed as in 4.1's 0.4.8 (host row's
 CanvasGroup takes clicks; `BesideEdge` / `AnchorMath`), jitcheck 456/0 invalid, installed in 5PT, not yet run.
@@ -29,7 +29,7 @@ What changed for IL2CPP (4.1 source untouched; 5.0 fixes stay here):
 - Game events (`OnItemFound`, `AddItemEvent`, `DiedEvent`, `OnScreenChanged`...) go through the interop's managed events;
   each handler is one stored delegate so `-=` finds it. `Subscribe(...)` returns `Il2CppSystem.Action`, wrapped.
 - `Grid.ContainedItems.Items` iterated into managed pairs; key bindings looked up by hand (`GetKeyGroup` wants an IL2CPP list).
-- Raycast hits / GetWorldCorners buffers are IL2CPP arrays; `UIEventSystem.SetTemporaryStatus(EInputEnabler.Console, on)`.
+- Raycast hits / GetWorldCorners buffers are IL2CPP arrays; `UIEventSystem.SetTemporaryStatus(EInputEnabler.Notes, on)` (never Console, see SOLVED below).
 - Plugin lookup: `IL2CPPChainloader.Instance.Plugins`; looter adapters read Cabinet/Jacket Looter 2.x sessions (same names).
 - Unity struct ctors / math rewritten to managed (`UMath.cs`, SPTStudy managedmath).
 - Install path `BepInEx\plugins\QuickSearch\QuickSearch.dll`, zip `QuickSearch-2.0.0-SPT5.0.zip`.
@@ -37,38 +37,32 @@ What changed for IL2CPP (4.1 source untouched; 5.0 fixes stay here):
 Unverified on 1.3.5, check in the first log: `Resources.Load<ItemView>("Prefabs/UGUI/Layouts/grid_layout")` (unsearched
 look), the "Unsearched Panel" child name, the loot-screen view host, legacy `Input` mouse calls, KeyboardShortcut (old type, obsolete).
 
-### Updates mirrored from 4.1, 2026-12-22 (0.4.9 to 0.4.12)
+### Updates mirrored from 4.1, 2026-12-22 (0.4.9 to 0.4.16; the notes below were written before the lock was solved, see SOLVED)
 
-**0.4.15 change (built, tested, not yet run):** second stuck raid in 5PT (2026-12-22 16:43): no weapon keys, no melee, no item moves, and
-0.4.14's HandsWatch logged nothing. CAUSE STILL NOT PROVEN. What fits: `Player.ProcessStatus` never back to None (`InventoryController.Locked`;
+**0.4.15 change:** second stuck raid in 5PT (2026-12-22 16:43): no weapon keys, no melee, no item moves, and
+0.4.14's HandsWatch logged nothing. Cause found later: see SOLVED. What fits: `Player.ProcessStatus` never back to None (`InventoryController.Locked`;
 every `CheckAction` fails), or a hanging `InOutHandsProcessEventArgs` (raised while a part of the held weapon changes; not an
 `IUninterruptibleEventArgs`, so 0.4.14 couldn't see it). `PlayerInputTranslator.SetSlotItem` refuses both silently. HandsWatch now watches both
 for the rest of the raid after the first card: `FastForwardCurrentOperations`, then 2 s later drops the events and the lock. Log lines: "The
 hands have been held for ...", "Still held by ...", "The hands are free again.". KeepPose never acts while ProcessStatus isn't None.
 5.0 only: `PartDrops.cs` (ItemView.ProcessItem prefix, SlotView.HighlightItemViewPosition postfix): part onto an occupied slot = `ItemManipulator.Swap`
 (on 4.1 FIKA that was UI Fixes, which 5PT hasn't), part dropped on nothing = taken into the player's gear. Always logs "Drop: ..." with the
-game's answer: take the logging out once Joel confirms part changes.
+game's answer when item transfer logging is on.
 
-**0.4.14 change (built, tested, not yet run):** Joel got stuck ("busy") hands in 5PT after editing a weapon from the card. CAUSE NOT
-PROVEN: no error logged and diagnostics were off. The M4A1's weapon animator (only one checked, 4.1 bundle) can finish part/magazine changes from the idle or the
+**0.4.14 change:** Joel got stuck ("busy") hands in 5PT after editing a weapon from the card. Cause found later (see SOLVED): no error logged and diagnostics were off. The M4A1's weapon animator (only one checked, 4.1 bundle) can finish part/magazine changes from the idle or the
 looting pose alike, so the pose alone shouldn't hang one. Added: `HandsWatch` (a part/magazine change begun with a card open and running
-over 8 s is ended with `FastForwardCurrentState`; always logs "The hands were stuck ..." with the animation state; a hanging item event is
+over 8 s is ended with `FastForwardCurrentState`; then logs "The hands were stuck ..." with the animation state; a hanging item event is
 only logged) and `KeepPose` (the game drops the looting pose whenever the hands controller changes, as no inventory screen is up).
 Next report of stuck hands: look for those log lines first.
-Joel, later: changing attachments in the inspect window works from the card on 4.1 FIKA, not in 5PT (same raid as the stuck hands). Ruled
-out by reading: Seamless Swap's `SlotView.CanAccept` hook (5PT's Il2CppInterop copies boxed by-ref structs back), UI Fixes' raid modding
-(set to Never). Unproven suspect: 5PT-only WeaponCamoAndStickers hooks `Firearms.SetupMod`/`RemoveMod`, which run inside the part change.
-5.0 only, always logged until confirmed: "Part drop: ..." (accepted/refused + error; `ReportSlotDrop`) and "Hands: ..." start/end lines.
-No "Part drop" line at all = the drag never started. Remove both once part changes are confirmed.
 
-**0.4.13 change (built, tested, not yet run):** a card that returned from the inventory closes on Tab (`QuickSearchSession.FromInventory`, set in
+**0.4.13 change:** a card that returned from the inventory closes on Tab (`QuickSearchSession.FromInventory`, set in
 `ReturnFromInventory`), Joel's request; a card opened from the container still opens the inventory on Tab.
 
-**0.4.12 change (built, tested, not yet run):** Joel confirmed 0.4.11 in raid (packing, unloading, attachments, crate shown whole).
+**0.4.12 change:** Joel confirmed 0.4.11 in raid (packing, unloading, attachments, crate shown whole).
 Fixed after it: a menu button over TAKE ALL pressed both (`CursorCovered`, press must start on the bar); the 1 px grid lines
 flickered at sub-pixel positions, so cells are whole pixels and grids start on them (`PixelScale`, `Snapped`, `SnapToPixels`).
 
-**0.4.11 change (built, tested, not yet run):** the card's window was capped at "Visible rows" x 30 units for every style, so a
+**0.4.11 change:** the card's window was capped at "Visible rows" x 30 units for every style, so a
 5-row crate lost its last row, out of the cursor's reach. Grids are now shown whole (`UI/FitMath.cs`); a card too tall for
 the screen is scaled down. Only the list styles still use "Visible rows".
 
@@ -194,14 +188,9 @@ screen pays) and a few unexplained 2-3.5 ms frames outside the measured parts.
 
 ## Next
 
-1. Joel's raid on 0.4.5: do clicks, right-click menu, drag and drop, ammo loading and UI Fixes
-   keys reach the game's grid now ("Click at ..." lines if not); does the card stay laid out as
-   grids grow/shrink; does the cursor stay on the card and come free for the context menu.
-2. Joel said the hosted look "doesn't look polished" (not specified yet): ask what once clicks work.
+1. Not confirmed yet: right-click menu on a part in the inspect window, a part dropped onto its empty slot there, two parts changing places.
+2. A release (4.1 and 5.0 together), only on Joel's word.
 3. Grid style still blinks on moves (rebuild on remove/add); only matters if Joel keeps using it.
-4. SPT 5.0 port later: every hook target exists in 1.3.5 and none is inlined (checked
-   2026-12-21); main work is IL2CPP delegates/collections and the in-code UI. Port only once the
-   4.1 design has settled.
 
 ## Build
 
