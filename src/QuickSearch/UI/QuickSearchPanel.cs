@@ -191,6 +191,8 @@ namespace QuickSearch.UI
             // Its own canvas: the card moves a little every frame (it hangs in the world and floats),
             // and a nested canvas keeps that from making Unity re-batch the game's whole HUD canvas.
             root.AddComponent<Canvas>();
+            // The loot screen style hosts the game's item views: the cursor reaches them through this.
+            root.AddComponent<GraphicRaycaster>();
             QuickSearchPanel panel = root.AddComponent<QuickSearchPanel>();
             panel.Build(font != null ? font : TMP_Settings.defaultFontAsset);
             root.SetActive(false);
@@ -560,8 +562,15 @@ namespace QuickSearch.UI
             // fills the card's width, up to a comfortable cell.
             int widest = 0;
             int headings = 0;
+            int hosts = 0;
+            Vector2 hostMax = Vector2.zero;
             foreach (PanelRow model in rows)
             {
+                if (model.Kind == PanelRow.RowKind.Host)
+                {
+                    hosts++;
+                    hostMax = Vector2.Max(hostMax, model.HostSize);
+                }
                 if (model.Kind == PanelRow.RowKind.Grid)
                 {
                     widest = Mathf.Max(widest, model.GridWidth);
@@ -573,7 +582,17 @@ namespace QuickSearch.UI
             }
             // A group in grid style (cabinet drawers, a pair of jackets): each container is a small
             // tile, its label above its grid, laid side by side and wrapping, like the furniture.
-            _tileMode = headings > 1 && widest > 0;
+            _tileMode = headings > 1 && (widest > 0 || hosts > 0);
+            // The game's views are drawn at their own size, scaled down to fit the card (never up).
+            _hostScale = 1f;
+            if (hosts > 0 && hostMax.x > 1f)
+            {
+                _hostScale = Mathf.Min(1f, (Width - 2f * Pad) / hostMax.x);
+                if (hosts == 1 && hostMax.y > 1f)
+                {
+                    _hostScale = Mathf.Min(_hostScale, MaxHostHeight / hostMax.y);
+                }
+            }
             float maxCell = _tileMode ? TileMaxCell : MaxCell;
             _cell = widest > 0 ? Mathf.Clamp(Mathf.Floor((Width - 2f * Pad) / widest), MinCell, maxCell) : 0f;
             if (_tileMode)
@@ -616,6 +635,27 @@ namespace QuickSearch.UI
                     row.TargetY = _tileY[tile];
                     tileGridY = _tileY[tile] + TileHeading + 3f;
                     tilesBottom = Mathf.Max(tilesBottom, _tileY[tile] + _tileH[tile]);
+                    placed = true;
+                }
+                else if (model.Kind == PanelRow.RowKind.Host)
+                {
+                    inGrid = false;
+                    float hw = model.HostSize.x * _hostScale;
+                    float hh = model.HostSize.y * _hostScale;
+                    if (_tileMode && tile >= 0)
+                    {
+                        row.X = _tileX[tile] + Mathf.Round((_tileW[tile] - hw) * 0.5f);
+                        row.TargetY = tileGridY;
+                        tileGridY += hh + GridGap;
+                    }
+                    else
+                    {
+                        row.X = Mathf.Round((Width - hw) * 0.5f);
+                        row.TargetY = y + 2f;
+                        y = row.TargetY + hh + GridGap;
+                    }
+                    row.Width = Mathf.Max(1f, hw);
+                    row.Height = Mathf.Max(1f, hh);
                     placed = true;
                 }
                 else if (model.Kind == PanelRow.RowKind.Grid)
@@ -740,6 +780,19 @@ namespace QuickSearch.UI
         private const float TileGapX = 16f;
         private const float TileGapY = 12f;
         private bool _tileMode;
+        private float _hostScale = 1f;
+        /// <summary>A single hosted view is scaled down to stay under this height.</summary>
+        private const float MaxHostHeight = 460f;
+
+        /// <summary>Where the session parents a game view before its row takes it.</summary>
+        public Transform HostParent => _content;
+
+        /// <summary>The card takes clicks only while the cursor is up (loot screen style).</summary>
+        public void SetInteractive(bool interactive)
+        {
+            _group.blocksRaycasts = interactive;
+            _group.interactable = interactive;
+        }
         private readonly List<float> _tileX = new List<float>();
         private readonly List<float> _tileY = new List<float>();
         private readonly List<float> _tileW = new List<float>();
@@ -770,6 +823,12 @@ namespace QuickSearch.UI
                     {
                         w = Mathf.Max(w, rows[j].GridWidth * _cell);
                         h += rows[j].GridHeight * _cell + (grids > 0 ? GridGap : 0f);
+                        grids++;
+                    }
+                    else if (rows[j].Kind == PanelRow.RowKind.Host)
+                    {
+                        w = Mathf.Max(w, rows[j].HostSize.x * _hostScale);
+                        h += rows[j].HostSize.y * _hostScale + (grids > 0 ? GridGap : 0f);
                         grids++;
                     }
                 }
@@ -1304,6 +1363,27 @@ namespace QuickSearch.UI
                     row.Right.richText = true;
                     row.Right.text = ItemRight(model);
                     ShadeUnexamined(row, model.Examined, IconBack);
+                    return;
+
+                case PanelRow.RowKind.Host:
+                    // The game's own view: nothing of the row is drawn but the view itself.
+                    UnbindIcon(row);
+                    row.Item = null;
+                    row.IconBack.gameObject.SetActive(false);
+                    row.Left.text = string.Empty;
+                    row.Right.gameObject.SetActive(false);
+                    row.Underline.gameObject.SetActive(false);
+                    if (model.Host != null)
+                    {
+                        if (model.Host.parent != row.Root.transform)
+                        {
+                            model.Host.SetParent(row.Root.transform, false);
+                        }
+                        model.Host.anchorMin = model.Host.anchorMax = new Vector2(0f, 1f);
+                        model.Host.pivot = new Vector2(0f, 1f);
+                        model.Host.anchoredPosition = Vector2.zero;
+                        model.Host.localScale = new Vector3(_hostScale, _hostScale, 1f);
+                    }
                     return;
 
                 case PanelRow.RowKind.Heading when _tileMode:

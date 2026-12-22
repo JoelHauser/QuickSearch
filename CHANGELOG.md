@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 (unreleased, untested in game)
+
+- New default card style **Loot screen**: the card hosts the loot screen's own container view. Holding Alt gives full mouse control exactly as on the loot screen: drag and drop without blinking, the right-click menu, loading ammo, double-click and Ctrl/Shift-click moves, tooltips, and UI Fixes' keybinds. Interact takes the next item, hold interact takes all. Falls back to the Grid style if the game's view can't be found.
+- Opening the inventory with Tab and closing it brings the card back while the container is still in reach.
+- Escape closes an open right-click menu before the card.
+
 ## 0.3.1 (unreleased, untested in game)
 
 - **Drag and drop** with the mouse (hold Alt): pick an item up and drop it onto another to attach it (a grip onto a handguard, a sight onto a rail), merge stacks or put it in a container; drop ammo on a magazine to load it; drop on empty cells to move it. The target lights green or red as the game would allow it, and the move goes through the game's own drop. A click without dragging still takes the item.

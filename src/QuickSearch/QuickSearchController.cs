@@ -92,6 +92,11 @@ namespace QuickSearch
                 return false;
             }
 
+            return StartSession(owner, container, (SearchableItem)loot, callback, isFakeContainer);
+        }
+
+        private static bool StartSession(EftGamePlayerOwner owner, LootableContainer container, SearchableItem loot, Action callback, bool isFakeContainer)
+        {
             Player player = owner.Player;
             if (player == null || !(player.InventoryController is Player.PlayerInventoryController inventory)
                 || !(inventory.SearchController is IPlayerSearchController searcher))
@@ -100,10 +105,29 @@ namespace QuickSearch
             }
 
             _session?.Abort("replaced");
-            var session = new QuickSearchSession(owner, player, inventory, searcher, container, (SearchableItem)loot, callback, isFakeContainer);
+            var session = new QuickSearchSession(owner, player, inventory, searcher, container, loot, callback, isFakeContainer);
             _session = session;
             session.Start(EnsurePanel());
             return true;
+        }
+
+        /// <summary>The game's context menu or split dialog is open: close it. True if one was.</summary>
+        private static bool CloseGameWindow()
+        {
+            try
+            {
+                ItemUiContext ui = ItemUiContext.Instance;
+                if (ui != null && ui.ContextMenu != null && ui.ContextMenu.gameObject.activeSelf)
+                {
+                    ui.ContextMenu.Close();
+                    return true;
+                }
+            }
+            catch (Exception)
+            {
+                // No menu to close.
+            }
+            return false;
         }
 
         /// <summary>From both input hooks. True: the command was Quick Search's.</summary>
@@ -164,6 +188,12 @@ namespace QuickSearch
                     result = InputNode.ETranslateResult.BlockAll;
                     return true;
                 case ECommand.Escape:
+                    if (CloseGameWindow())
+                    {
+                        // As on the loot screen: Escape closes the open menu or dialog first.
+                        result = InputNode.ETranslateResult.BlockAll;
+                        return true;
+                    }
                     session.Close("Escape");
                     result = InputNode.ETranslateResult.BlockAll;
                     return true;
@@ -197,8 +227,79 @@ namespace QuickSearch
             return session != null && owner is GamePlayerOwner gamePlayerOwner && Owns(gamePlayerOwner) && session.PointerActive;
         }
 
+        private static EftGamePlayerOwner _returnOwner;
+        private static LootableContainer _returnContainer;
+        private static SearchableItem _returnItem;
+        private static Action _returnCallback;
+        private static bool _returnFake;
+        private static int _returnFrame;
+
+        /// <summary>The inventory opened with Tab has closed: the card comes back if the container is still in reach, else the container closes as in vanilla.</summary>
+        private static void ReturnFromInventory()
+        {
+            Action callback = _returnCallback;
+            EftGamePlayerOwner owner = _returnOwner;
+            LootableContainer container = _returnContainer;
+            SearchableItem item = _returnItem;
+            bool fake = _returnFake;
+            _returnCallback = null;
+            _returnOwner = null;
+            _returnContainer = null;
+            _returnItem = null;
+            bool back = false;
+            try
+            {
+                back = CanReturn(owner, container, item) && StartSession(owner, container, item, callback, fake);
+            }
+            catch (Exception e)
+            {
+                Diagnostics.Error("Could not bring the card back after the inventory: " + e);
+            }
+            if (back)
+            {
+                Diagnostics.Debug("Inventory closed: the card is back.");
+                return;
+            }
+            try
+            {
+                callback?.Invoke();
+            }
+            catch (Exception e)
+            {
+                Diagnostics.Error("Closing the container after the inventory failed: " + e);
+            }
+        }
+
+        private static bool CanReturn(EftGamePlayerOwner owner, LootableContainer container, SearchableItem item)
+        {
+            if (!Settings.Enabled.Value || owner == null || container == null || item == null || _session != null)
+            {
+                return false;
+            }
+            Player player = owner.Player;
+            if (player == null || player.HealthController == null || !player.HealthController.IsAlive)
+            {
+                return false;
+            }
+            if (!container.gameObject.activeInHierarchy || container.ItemOwner == null || container.ItemOwner.RootItem != item)
+            {
+                return false;
+            }
+            Camera camera = Camera.main;
+            if (camera == null)
+            {
+                return false;
+            }
+            float reach = EFTHardSettings.Instance.LOOT_RAYCAST_DISTANCE;
+            return new CardAnchor(new[] { container }).DistanceFrom(camera.transform.position) <= reach + 0.05f;
+        }
+
         public static void Tick()
         {
+            if (_returnCallback != null && Time.frameCount >= _returnFrame)
+            {
+                ReturnFromInventory();
+            }
             if (_armedItem != null && Time.unscaledTime > _armedUntil)
             {
                 // The opening never reached the loot screen (stepped away, jumped, the container
@@ -258,14 +359,29 @@ namespace QuickSearch
         /// Tab: hand the container to the real loot screen. The session has already let go of its
         /// panel and events but left the searches running; the screen picks them up.
         /// </summary>
-        public static void OpenLootScreen(EftGamePlayerOwner owner, SearchableItem item, Action callback, bool isFakeContainer, SearchableItem[] running)
+        public static void OpenLootScreen(EftGamePlayerOwner owner, SearchableItem item, Action callback, bool isFakeContainer, SearchableItem[] running, LootableContainer container)
         {
             _handover = running;
             _handoverUntil = Time.unscaledTime + HandoverWindow;
             _bypassNextShow = true;
+            // Closing the inventory calls the container's close; it is held for a frame so the card
+            // can come back instead, while the player is still in reach.
+            Action onClose = callback;
+            if (container != null)
+            {
+                onClose = () =>
+                {
+                    _returnOwner = owner;
+                    _returnContainer = container;
+                    _returnItem = item;
+                    _returnCallback = callback;
+                    _returnFake = isFakeContainer;
+                    _returnFrame = Time.frameCount + 1;
+                };
+            }
             try
             {
-                owner.ShowInventoryScreenLoot(item, callback, isFakeContainer);
+                owner.ShowInventoryScreenLoot(item, onClose, isFakeContainer);
             }
             finally
             {

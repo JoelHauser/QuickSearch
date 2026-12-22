@@ -19,6 +19,7 @@ namespace QuickSearch
 
     internal enum CardStyle
     {
+        LootScreen,
         Grid,
         List
     }
@@ -107,8 +108,9 @@ namespace QuickSearch
                 "A container whose search was stopped before every item was found carries on searching "
                 + "when you Quick Search it again, at normal speed. Items already found stay found.", order--));
 
-            Style = config.Bind(Interface, "Card style", CardStyle.Grid, Describe(
-                "Grid: the container's own grid, as on the loot screen: items at their places and sizes, "
+            Style = config.Bind(Interface, "Card style", CardStyle.LootScreen, Describe(
+                "Loot screen: the loot screen's own container view, with everything it does (drag and drop, right-click menu, "
+                + "ammo loading, UI Fixes keys). Grid: Quick Search's own drawing of the container's grid: items at their places and sizes, "
                 + "unsearched ones as grey blocks. List: one item per line. Changes at once, even with a card open.", order--));
 
             Placement = config.Bind(Interface, "Card placement", CardPlacement.BesideContainer, Describe(

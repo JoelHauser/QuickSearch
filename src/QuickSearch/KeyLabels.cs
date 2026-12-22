@@ -33,14 +33,18 @@ namespace QuickSearch
 
             var text = new StringBuilder(160);
             string interact = Key(bindings, EGameKey.Interact, "F");
-            Append(text, interact, "Take");
+            bool lootScreen = Settings.Style.Value == CardStyle.LootScreen;
+            Append(text, interact, lootScreen ? "Take next" : "Take");
             if (Settings.TakeAllHold.Value > 0f)
             {
                 Append(text, "Hold " + interact, "Take all");
             }
             // The wheel is read as the game's Next/Previous commands, whatever is bound to them;
             // shown as "Wheel" since that is what nearly everyone has there.
-            Append(text, "Wheel", "Select");
+            if (!lootScreen)
+            {
+                Append(text, "Wheel", "Select");
+            }
             string pointer = PointerKeyName();
             if (pointer != null)
             {

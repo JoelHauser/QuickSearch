@@ -10,31 +10,49 @@ version: `CHANGELOG.md`.
 
 ## State (2026-12-21)
 
-**0.3.1 on main, installed in H:\SPT4.1.X FIKA, not yet run in game.** Joel raids from the FIKA
-install. 13/13 unit tests pass. GitHub still has only the **v0.1.0 pre-release** (tag 6bfbd99);
-no newer release. Promote to a full release only after Joel has run it in raid and says so.
+**0.4.0 on main, installed in H:\SPT4.1.X FIKA, not yet run in game.** Joel raids from the FIKA
+install; his config has Card style = LootScreen. 13/13 unit tests pass. GitHub still has only the
+**v0.1.0 pre-release** (tag 6bfbd99); no newer release. Promote only after Joel has run it in raid
+and says so.
 
-Run in raid by Joel so far (all logged clean, no errors): 0.1.0, 0.1.1, 0.1.2, 0.2.0, 0.2.2, 0.2.4.
-Confirmed working: hold to open, tap still opens the loot screen, searching and reveal, takes,
-take all (hold F and the TAKE ALL bar), turn away/back, Tab, Jacket Looter groups, the game's
-unsearched look (a single Image, `UnsearchedBackground`), Alt mouse clicks (0.2.x drawn pointer).
+**0.4.0 = the Loot screen style (default):** the card hosts a copy of the loot screen's own
+container view, `InventoryScreen._itemsPanel._simpleStashPanel._simplePanel` (a
+`SearchableItemView`), one per section, shown with `DefaultItemContext(equipment, Inventory)
+.CreateChild(container)` wrapped by `InventorySelectableItemContext.CreateFromDefaultContext`, as the
+inventory screen does. `ItemUiContext.Instance.Configure(...)` is called like
+`InventoryScreenController.ShowAction` (container as the right panel) because in raid the item UI
+is otherwise still set up for the main menu. The card has a `GraphicRaycaster`; its CanvasGroup
+takes clicks only while Alt is held. Code: `UI/VanillaGrid.cs`, host rows in the panel, hosts in
+the session. Joel asked for it after 0.3.1 (moves blinked, no context menu, no ammo loading, no UI
+Fixes keys): "I should have full control of this menu and my actions within it."
+Also 0.4.0: Tab then closing the inventory brings the card back if still in reach (the loot
+screen's close callback is wrapped and held a frame); Escape closes the game's context menu first.
 
-Not yet seen in game (0.3.x): the game's own cursor on Alt, drag and drop, Cabinet/Jacket tiles,
-hover tooltips (log line `Item tooltip: on canvas ...` says if the tooltip's canvas is drawn in
-raid), no-ADS while looting, 150 ms hold.
+Run in raid by Joel so far (all logged clean, no errors): 0.1.0, 0.1.1, 0.1.2, 0.2.0, 0.2.2, 0.2.4,
+0.3.1. Confirmed: hold to open, tap still opens the loot screen, searching and reveal, takes, take
+all, turn away/back, Tab, Jacket Looter groups, the game's unsearched look, the Alt cursor, drag to
+empty cells (MoveResult). The game's tooltip lives on the "Preloader UI" canvas, which is drawn in
+raid, so ItemUiContext's menus and dialogs should show too.
 
-Performance (0.2.x logs): 30-120 us per frame while a card is open; rebuild frames 0.3-2 ms; the
-first card of a raid costs ~6-7 ms once. The per-frame prewarm (0.2.3) did not remove it. 0.2.7+
-logs every frame over 2 ms with a breakdown (item values / row layout / item icons / placement):
-read that before guessing at the cause.
+Not yet seen in game: everything in 0.4.0 (the hosted view's size and placement on the card,
+mouse input reaching it, context menu, ammo loading, UI Fixes keys, the return after the
+inventory), plus 0.3.x's no-ADS while looting and Cabinet tiles.
+
+Performance: 30-120 us per frame while a card is open. Frames over 2 ms are logged with a
+breakdown; in 0.3.1 they were the game generating item icons (3-4.7 ms, the same cost the loot
+screen pays) and a few unexplained 2-3.5 ms frames outside the measured parts.
 
 ## Design decisions (Joel's, 2026-12-21; keep them)
 
 - **It must look and feel like part of the game.** Use the game's own pieces wherever they exist
   (unsearched look, cursor, tooltip, item values, drop logic) rather than imitations.
-- **Grid is the default card style** (the container's own grids, laid out like the loot screen);
-  List stays as an option. Groups (Cabinet Looter drawers, Jacket Looter pairs) in Grid are drawn
-  as side-by-side tiles, each with its name above its grid.
+- **Loot screen is the default card style**: the game's own container view on the card, so every
+  vanilla interaction (and UI Fixes) works. Grid (Quick Search's own drawing) and List stay as
+  options and as the fallback when the game's view can't be found. Groups (Cabinet Looter drawers,
+  Jacket Looter pairs) are side-by-side tiles, each with its name above its grid or view.
+- **Full control inside the card**: whatever the loot screen lets the player do with items, the card
+  must too. Prefer hosting the game's own pieces over re-creating behaviour.
+- **Tab and back**: closing the inventory opened with Tab brings the card back while in reach.
 - **Searching is vanilla:** once the 2-second opening ends, every item shows with the game's
   unsearched look and turns into the item in place as the search finds it, top to bottom. Never
   drop this loop ("essential to looting").
@@ -63,12 +81,14 @@ read that before guessing at the cause.
 
 ## Next
 
-1. Joel's raid on 0.3.1: cursor on Alt, drag and drop (mods onto weapons/rails in a crate,
-   ammo into mags, moving within the grid, green/red highlight lining up), Cabinet tiles,
-   tooltips, no ADS while looting. Read `LogOutput.log` in the FIKA install afterwards.
-2. The first-card frame spike: fix whatever the slow-frame breakdown points at.
-3. Not built yet: rotating while dragging, dragging from the card into the player's own gear.
-4. SPT 5.0 port later: every hook target exists in 1.3.5 and none is inlined (checked
+1. Joel's raid on 0.4.0: the hosted view's size/placement, Alt cursor reaching it (drag, drop,
+   right-click menu, load ammo, double-click, Ctrl-click), UI Fixes keys, Tab and back, Escape on an
+   open menu. Read `LogOutput.log` in the FIKA install (lines "Loot screen container view found",
+   "Inventory closed: the card is back").
+2. If the hosted view misbehaves, fall back by switching Card style to Grid while fixing it.
+3. Wheel + highlight in the Loot screen style (currently F takes the next found item).
+4. Grid style still blinks on moves (rebuild on remove/add); only matters if Joel keeps using it.
+5. SPT 5.0 port later: every hook target exists in 1.3.5 and none is inlined (checked
    2026-12-21); main work is IL2CPP delegates/collections and the in-code UI. Port only once the
    4.1 design has settled.
 

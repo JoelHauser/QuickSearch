@@ -420,7 +420,7 @@ namespace QuickSearch
             }, "stop the inventory pose watcher");
             try
             {
-                QuickSearchController.OpenLootScreen(Owner, _openedItem, _closeCallback, _isFakeContainer, running.ToArray());
+                QuickSearchController.OpenLootScreen(Owner, _openedItem, _closeCallback, _isFakeContainer, running.ToArray(), _opened);
             }
             catch (Exception e)
             {
@@ -437,6 +437,7 @@ namespace QuickSearch
             _takeAll = false;
             _interactDownAt = -1f;
             CancelDrag();
+            CloseHosts();
             if (_pointerShown)
             {
                 _pointerShown = false;
@@ -632,7 +633,19 @@ namespace QuickSearch
 
             bool anyRows = false;
             _style = Settings.Style.Value;
-            bool gridStyle = _style == CardStyle.Grid;
+            bool lootScreen = _style == CardStyle.LootScreen && !_hostsFailed && VanillaGrid.Template() != null;
+            // The loot screen style falls back to the card's own grid if the game's view can't be had.
+            bool gridStyle = _style == CardStyle.Grid || (_style == CardStyle.LootScreen && !lootScreen);
+            if (lootScreen)
+            {
+                EnsureHosts();
+                lootScreen = _hostsUp;
+                gridStyle = gridStyle || !lootScreen;
+            }
+            else
+            {
+                CloseHosts();
+            }
             foreach (ContainerSection section in _display)
             {
                 bool searching = IsSearching(section);
@@ -644,7 +657,12 @@ namespace QuickSearch
                 {
                     _rows.Add(PanelRow.Heading(section, section.Label, SectionState(searching, searched, unknown, known)));
                 }
-                if (gridStyle && section.Item is CompoundItem compound && compound.Grids != null && compound.Grids.Length > 0)
+                if (lootScreen && _hosts.TryGetValue(section, out VanillaGrid host) && host.Rect != null)
+                {
+                    anyRows = true;
+                    _rows.Add(PanelRow.ForHost(section, host.Rect, host.Measure()));
+                }
+                else if (gridStyle && section.Item is CompoundItem compound && compound.Grids != null && compound.Grids.Length > 0)
                 {
                     anyRows |= AddGrids(section, compound, searched);
                 }
@@ -656,7 +674,7 @@ namespace QuickSearch
                         _rows.Add(ItemRow(section, item));
                     }
                 }
-                if (searching && !searched && !(gridStyle && _display.Count > 1))
+                if (searching && !searched && !lootScreen && !(gridStyle && _display.Count > 1))
                 {
                     // The 2-second opening: the game covers the grid with its loader until then.
                     _rows.Add(PanelRow.Pending(section));
@@ -831,16 +849,46 @@ namespace QuickSearch
             }
         }
 
-        private bool HasAnyItems()
+        private bool HasAnyItems() => NextKnownItem() != null;
+
+        /// <summary>The first found item, container by container in the card's order: what take all and "take next" take.</summary>
+        private Item NextKnownItem()
         {
-            foreach (PanelRow row in _rows)
+            foreach (ContainerSection section in _display)
             {
-                if (row.Kind == PanelRow.RowKind.Item)
+                if (!_searcher.IsSearched(section.Item))
                 {
-                    return true;
+                    continue;
+                }
+                foreach (Item item in section.Item.GetFirstLevelItems())
+                {
+                    if (item != _transferring && _searcher.IsItemKnown(item))
+                    {
+                        return item;
+                    }
                 }
             }
-            return false;
+            return null;
+        }
+
+        private int CountKnownItems()
+        {
+            int count = 0;
+            foreach (ContainerSection section in _display)
+            {
+                if (!_searcher.IsSearched(section.Item))
+                {
+                    continue;
+                }
+                foreach (Item item in section.Item.GetFirstLevelItems())
+                {
+                    if (_searcher.IsItemKnown(item))
+                    {
+                        count++;
+                    }
+                }
+            }
+            return count;
         }
 
         // ------------------------------------------------------------------ taking
@@ -906,14 +954,7 @@ namespace QuickSearch
                 return;
             }
             _takeAll = true;
-            _takeAllTotal = 0;
-            foreach (PanelRow row in _rows)
-            {
-                if (row.Kind == PanelRow.RowKind.Item)
-                {
-                    _takeAllTotal++;
-                }
-            }
+            _takeAllTotal = CountKnownItems();
             _takeAllDone = 0;
             _takeAllEndedAt = -1f;
             if (Diagnostics.Transfers)
@@ -933,19 +974,16 @@ namespace QuickSearch
                 // Turned away: take all waits; it carries on when the card is back in view.
                 return;
             }
-            foreach (PanelRow row in _rows)
+            Item next = NextKnownItem();
+            if (next != null && !TryTake(next))
             {
-                if (row.Kind == PanelRow.RowKind.Item && row.Item != null)
-                {
-                    if (!TryTake(row.Item))
-                    {
-                        // Full, or the game refused: stop here, as a player would.
-                        EndTakeAll();
-                    }
-                    return;
-                }
+                // Full, or the game refused: stop here, as a player would.
+                EndTakeAll();
             }
-            EndTakeAll();
+            else if (next == null)
+            {
+                EndTakeAll();
+            }
         }
 
         private void EndTakeAll()
@@ -998,7 +1036,8 @@ namespace QuickSearch
                 // Turned away from the container: nothing is taken that the player cannot see.
                 return;
             }
-            Item item = _selected;
+            // The loot screen style has no highlight of its own: interact takes the next found item.
+            Item item = _hostsUp ? NextKnownItem() : _selected;
             if (item == null || !IsShownAndKnown(item))
             {
                 return;
@@ -1019,6 +1058,8 @@ namespace QuickSearch
             {
                 _pointerShown = active;
                 _panel?.ShowPointer(active);
+                // The game's own views take the cursor's clicks, drags and right-clicks directly.
+                _panel?.SetInteractive(active && _hostsUp);
                 if (!active)
                 {
                     CancelDrag();
@@ -1030,6 +1071,16 @@ namespace QuickSearch
             }
             if (!active || _panel == null)
             {
+                return;
+            }
+            if (_hostsUp)
+            {
+                // Loot screen style: only TAKE ALL is the card's own; everything else is the game's.
+                _panel.PointerTarget(out bool onBar);
+                if (onBar && Input.GetMouseButtonUp(0))
+                {
+                    StartTakeAll("TAKE ALL clicked");
+                }
                 return;
             }
             int hit = _panel.PointerTarget(out bool onTakeAll);
@@ -1059,6 +1110,57 @@ namespace QuickSearch
 
         /// <summary>Pixels the mouse must move with the button down before a press becomes a drag.</summary>
         private const float DragThreshold = 6f;
+
+        // ------------------------------------------------------------------ the game's own views
+
+        private readonly Dictionary<ContainerSection, VanillaGrid> _hosts = new Dictionary<ContainerSection, VanillaGrid>();
+        private bool _hostsUp;
+        private bool _hostsFailed;
+
+        private void EnsureHosts()
+        {
+            if (_hostsUp || _hostsFailed || _panel == null)
+            {
+                return;
+            }
+            Try(() => VanillaGrid.ConfigureUi(_player, _inventory, _openedItem), "set up the game's item UI");
+            foreach (ContainerSection section in _display)
+            {
+                var host = new VanillaGrid();
+                bool shown = false;
+                Try(() => shown = host.Show(_panel.HostParent, section.Item, _inventory), "show the loot screen's container view");
+                if (shown)
+                {
+                    _hosts[section] = host;
+                }
+                else
+                {
+                    Try(host.Close, "close a loot view");
+                }
+            }
+            _hostsUp = _hosts.Count > 0;
+            _hostsFailed = !_hostsUp;
+            if (_hostsUp)
+            {
+                _panel.SetInteractive(_pointerShown);
+            }
+        }
+
+        private void CloseHosts()
+        {
+            if (!_hostsUp && _hosts.Count == 0)
+            {
+                return;
+            }
+            _hostsUp = false;
+            foreach (VanillaGrid host in _hosts.Values)
+            {
+                Try(host.Close, "close a loot view");
+            }
+            _hosts.Clear();
+            Try(() => ItemUiContext.Instance?.CloseAllWindows(), "close the game's item windows");
+            _panel?.SetInteractive(false);
+        }
 
         private int _pressRow = -1;
         private bool _pressTakeAll;

@@ -14,6 +14,8 @@ namespace QuickSearch.UI
             Unknown,
             /// <summary>Grid style: one of the container's grids, its cells drawn empty; the item rows after it sit inside it.</summary>
             Grid,
+            /// <summary>Loot screen style: the game's own container view for one section, hosted on the card.</summary>
+            Host,
             Pending,
             Empty
         }
@@ -84,6 +86,15 @@ namespace QuickSearch.UI
             Y = location.y;
             Rotated = location.r == ItemRotation.Vertical;
             return this;
+        }
+
+        /// <summary>For a host row: the game's view and its size at scale 1.</summary>
+        public UnityEngine.RectTransform Host;
+        public UnityEngine.Vector2 HostSize;
+
+        public static PanelRow ForHost(ContainerSection section, UnityEngine.RectTransform host, UnityEngine.Vector2 size)
+        {
+            return new PanelRow { Kind = RowKind.Host, Key = new GridKey(section, -1), Host = host, HostSize = size, Section = section };
         }
 
         public static PanelRow Pending(ContainerSection section)
