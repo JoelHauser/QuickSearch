@@ -12,7 +12,11 @@ version: `CHANGELOG.md`.
 
 **2.0.0, from 4.1's 0.4.7 (main 8e8b17e + the uncommitted 0.4.6/0.4.7 files). Builds against H:\5PT** (Joel: all 5.0
 builds go there; H:\SPT5.X is gone). Built 0 errors against the old SPT5.X interop, SPT IL2CPP analyzer clean, jitcheck
-0 invalid; not yet rebuilt against 5PT (needs its first launch), never installed, never run. Uncommitted.
+0 invalid.
+
+**State 2026-12-22: level with 4.1's 0.4.12** (compared file by file; only the UI Fixes hook is 4.1 only). Built against 5PT
+(1.3.5.1-48982, BepInEx be.94), 26 tests pass, jitcheck 483/0 invalid, icallcheck 0 missing, INSTALLED in H:\5PT. The same
+changes are confirmed in raid on 4.1; this 5.0 build has not been run yet.
 
 2026-12-22: first run: no clicks on items, card too far from the container. Both fixed as in 4.1's 0.4.8 (host row's
 CanvasGroup takes clicks; `BesideEdge` / `AnchorMath`), jitcheck 456/0 invalid, installed in 5PT, not yet run.
@@ -33,7 +37,7 @@ What changed for IL2CPP (4.1 source untouched; 5.0 fixes stay here):
 Unverified on 1.3.5, check in the first log: `Resources.Load<ItemView>("Prefabs/UGUI/Layouts/grid_layout")` (unsearched
 look), the "Unsearched Panel" child name, the loot-screen view host, legacy `Input` mouse calls, KeyboardShortcut (old type, obsolete).
 
-### Second update, 2026-12-22 (0.4.9 mirrored)
+### Updates mirrored from 4.1, 2026-12-22 (0.4.9 to 0.4.12)
 
 **0.4.12 change (built, tested, not yet run):** Joel confirmed 0.4.11 in raid (packing, unloading, attachments, crate shown whole).
 Fixed after it: a menu button over TAKE ALL pressed both (`CursorCovered`, press must start on the bar); the 1 px grid lines

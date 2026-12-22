@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0.0, second update (unreleased; same as 0.4.9)
+## 2.0.0 (unreleased; same features as 0.4.12)
 
 - Clicking a button in the game's right-click menu (Discard) no longer also presses TAKE ALL behind it. Dropping a dragged item on the bar doesn't either.
 - The grid lines and boxes no longer flicker as the card moves.
