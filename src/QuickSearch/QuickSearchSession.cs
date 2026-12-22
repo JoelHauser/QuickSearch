@@ -85,7 +85,14 @@ namespace QuickSearch
         private State _state;
         private bool _dirty = true;
         private bool _inventoryFlagSet;
-        private object _handsAtStart;
+        private Player.AbstractHandsController _hands;
+
+        /// <summary>A med, food or drink is in the hands: the card stays up until it is used or the player turns away.</summary>
+        private bool _usingItem;
+
+        /// <summary>When the cursor was last up or an item last in use: hands that change just after that are the card's doing.</summary>
+        private float _cardUsedAt = -100f;
+        private const float HandsGrace = 3f;
 
         private Item _selected;
         private int _selectedIndex = -1;
@@ -181,7 +188,7 @@ namespace QuickSearch
         public void Start(QuickSearchPanel panel)
         {
             _panel = panel;
-            _handsAtStart = _player.HandsController;
+            _hands = _player.HandsController;
 
             // What the loot screen does on opening: the hands go into the inventory pose, which
             // also blocks firing and aiming, exactly as while the loot screen is up.
@@ -274,7 +281,7 @@ namespace QuickSearch
                 Close("container gone");
                 return;
             }
-            if (!ReferenceEquals(_player.HandsController, _handsAtStart))
+            if (HandsTakenAway())
             {
                 Close("hands changed");
                 return;
@@ -303,6 +310,10 @@ namespace QuickSearch
             }
 
             UpdateFacing();
+            if (!IsInteractive)
+            {
+                return;
+            }
             UpdateSearchChain();
 
             if (Settings.Style.Value != _style)
@@ -336,7 +347,7 @@ namespace QuickSearch
 
             if (Settings.CloseWhenEmpty.Value)
             {
-                if (_state == State.Complete && !HasAnyItems())
+                if (_state == State.Complete && !HasAnyItems() && !_usingItem && !QuickSearchController.GameWindowOpen())
                 {
                     if (_emptySince < 0f)
                     {
@@ -352,6 +363,33 @@ namespace QuickSearch
                     _emptySince = -1f;
                 }
             }
+        }
+
+        /// <summary>
+        /// The hands changed for something that isn't the card's business (the player drew a weapon or a
+        /// grenade with a key). Using an item, and the weapon coming back after it, or equipping something
+        /// with the card's cursor keep the card open, as the loot screen stays open for them.
+        /// </summary>
+        private bool HandsTakenAway()
+        {
+            if (_usingItem)
+            {
+                _cardUsedAt = Time.unscaledTime;
+            }
+            Player.AbstractHandsController hands = _player.HandsController;
+            if (hands == null || hands == _hands)
+            {
+                // Null: between two items.
+                return false;
+            }
+            _hands = hands;
+            bool was = _usingItem;
+            _usingItem = hands.TryCast<Player.MedsController>() != null || hands.TryCast<Player.QuickUseItemController>() != null;
+            if (was != _usingItem && Diagnostics.States)
+            {
+                Diagnostics.Debug(_usingItem ? "Using an item: the card stays open." : "Item used: hands back.");
+            }
+            return !_usingItem && Time.unscaledTime - _cardUsedAt > HandsGrace;
         }
 
         /// <summary>Escape, leaving, dying, and every other ordinary end. Restores everything.</summary>
@@ -1096,15 +1134,17 @@ namespace QuickSearch
         {
             // Read once a frame here; the input hooks use the cached result. A toggle by default:
             // one press brings the cursor up, the next puts it away (it also goes when the card closes).
-            KeyboardShortcut key = Settings.PointerKey.Value;
             bool cursorWanted;
             if (Settings.PointerHold.Value)
             {
-                cursorWanted = key.IsPressed();
+                // Letting go in the middle of a drag, or with a menu or amount dialog up, must not pull the
+                // cursor out from under it.
+                cursorWanted = PointerKeys.Held()
+                               || (_pointerShown && (Input.GetMouseButton(0) || Input.GetMouseButtonUp(0) || QuickSearchController.MenuOpen()));
             }
             else
             {
-                if (key.IsDown() && IsInteractive && CardInView)
+                if (PointerKeys.Pressed() && IsInteractive && CardInView)
                 {
                     _pointerToggled = !_pointerToggled;
                 }
@@ -1143,6 +1183,7 @@ namespace QuickSearch
             {
                 return;
             }
+            _cardUsedAt = Time.unscaledTime;
             if (_hostsUp)
             {
                 // Loot screen style: only TAKE ALL is the card's own; everything else is the game's.
@@ -1339,8 +1380,8 @@ namespace QuickSearch
         }
 
         /// <summary>
-        /// While the card's cursor is up it stays on the card, except while the game's context menu is
-        /// open (the menu can open past the card's edge).
+        /// While the card's cursor is up it stays on the card, except while one of the game's menus,
+        /// dialogs or item windows is open (they open past the card's edge).
         /// </summary>
         private void KeepCursorOnCard(bool active)
         {
@@ -1878,6 +1919,11 @@ namespace QuickSearch
 
         private void GoAway()
         {
+            if (_usingItem)
+            {
+                Close("turned away while using an item");
+                return;
+            }
             _away = true;
             _awaySince = -1f;
             _backSince = -1f;

@@ -45,6 +45,7 @@ namespace QuickSearch
             {
                 Patches.Apply(_harmony);
                 Patches.ApplyOptional(_harmony);
+                Patches.ApplyItemInput();
             }
             catch (Exception e)
             {

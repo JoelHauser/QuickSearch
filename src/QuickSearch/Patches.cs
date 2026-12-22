@@ -8,7 +8,9 @@ using EFT;
 using EFT.InputSystem;
 using EFT.InventoryLogic;
 using EFT.UI;
+using EFT.UI.DragAndDrop;
 using HarmonyLib;
+using UnityEngine.EventSystems;
 
 namespace QuickSearch
 {
@@ -74,6 +76,32 @@ namespace QuickSearch
             }
         }
 
+        /// <summary>7-9: the game's own item handling under the card's cursor. Each optional: one that can't be hooked leaves
+        /// the rest working.</summary>
+        public static void ApplyItemInput()
+        {
+            Optional(Declared(typeof(ItemView), nameof(ItemView.OnClick), 3), m => new ItemClickPatch(m), "ItemView.OnClick");
+            Optional(Declared(typeof(DraggedItemView), nameof(DraggedItemView.OnDrag), 1), m => new ItemDragPatch(m), "DraggedItemView.OnDrag");
+            Optional(Declared(typeof(ItemView), nameof(ItemView.ProcessItem), 2), m => new ItemDropPatch(m), "ItemView.ProcessItem");
+        }
+
+        private static void Optional(MethodInfo target, Func<MethodBase, QuickSearchPatch> make, string name)
+        {
+            try
+            {
+                if (target == null)
+                {
+                    Diagnostics.Error(name + " not found: part of the card's mouse handling is off.");
+                    return;
+                }
+                Enable(make(target));
+            }
+            catch (Exception e)
+            {
+                Diagnostics.Error("Could not hook " + name + "; the card works without it: " + e);
+            }
+        }
+
         private static readonly List<QuickSearchPatch> Enabled = new List<QuickSearchPatch>();
 
         private static void Enable(QuickSearchPatch patch)
@@ -96,6 +124,88 @@ namespace QuickSearch
         private static MethodInfo Declared(Type type, string name, int parameters)
         {
             return AccessTools.GetDeclaredMethods(type).FirstOrDefault(m => m.Name == name && m.GetParameters().Length == parameters);
+        }
+
+        /// <summary>7. ItemView.OnClick: with Alt held only to keep the cursor up, a plain click is a plain click, not the game's Alt+click (equip).</summary>
+        private static bool ItemClickPrefix(ItemView __instance, PointerEventData.InputButton button, bool doubleClick)
+        {
+            try
+            {
+                if (button != PointerEventData.InputButton.Left || doubleClick || !QuickSearchController.PointerHeld
+                    || !PointerKeys.IsAlt() || !PointerKeys.OnlyModifierHeld())
+                {
+                    return true;
+                }
+                // What a plain click does in the game: stops this magazine being loaded or unloaded.
+                if (__instance.IsSearched && (__instance.IsBeingLoadedMagazine.Value || __instance.IsBeingUnloadedMagazine.Value))
+                {
+                    __instance.ItemController.StopProcesses();
+                }
+                return false;
+            }
+            catch (Exception e)
+            {
+                Diagnostics.Error("Card click failed; handing it to the game: " + e);
+                return true;
+            }
+        }
+
+        /// <summary>
+        /// 8. DraggedItemView.OnDrag: the dragged icon is drawn at the loot screen's size, but the card's grid is
+        /// smaller, and the game works out the cell from the icon's corner. The icon takes the size of the
+        /// grid it is over, so an item lands where it is shown.
+        /// </summary>
+        private static void ItemDragPrefix(DraggedItemView __instance, PointerEventData eventData)
+        {
+            try
+            {
+                if (!QuickSearchController.PointerUp || eventData == null || eventData.pointerEnter == null)
+                {
+                    return;
+                }
+                GridView grid = eventData.pointerEnter.GetComponentInParent<GridView>();
+                UnityEngine.Transform dragged = __instance.transform;
+                if (grid == null || dragged.parent == null)
+                {
+                    return;
+                }
+                float layer = dragged.parent.lossyScale.x;
+                float scale = layer > 0f ? grid.transform.lossyScale.x / layer : 0f;
+                if (scale > 0.2f && scale < 5f && Math.Abs(dragged.localScale.x - scale) > 0.001f)
+                {
+                    dragged.localScale = new UnityEngine.Vector3 { x = scale, y = scale, z = 1f };
+                }
+            }
+            catch (Exception e)
+            {
+                Diagnostics.Error("Sizing the dragged item failed: " + e);
+            }
+        }
+
+        private static int _dropsReported;
+
+        /// <summary>9. ItemView.ProcessItem (diagnostics): what a drag was dropped on.</summary>
+        private static void ItemDropPrefix(DragItemContext dragItemContext, PointerEventData eventData)
+        {
+            try
+            {
+                if (!Diagnostics.Enabled || !QuickSearchController.PointerUp || _dropsReported >= 20)
+                {
+                    return;
+                }
+                _dropsReported++;
+                UnityEngine.GameObject over = eventData?.pointerEnter;
+                ItemView target = over != null ? over.GetComponentInParent<ItemView>() : null;
+                GridView grid = over != null ? over.GetComponentInParent<GridView>() : null;
+                Diagnostics.Debug("Dropped " + dragItemContext?.Item?.TemplateId + " on " + (over != null ? over.name : "nothing")
+                    + (target != null && target.Item != null ? ", item " + target.Item.TemplateId : "")
+                    + (grid != null && dragItemContext != null ? ", cell " + grid.CalculateItemLocation(dragItemContext) : ", no grid")
+                    + ", only the cursor key held: " + PointerKeys.OnlyModifierHeld() + ".");
+            }
+            catch (Exception e)
+            {
+                Diagnostics.Debug("Drop report failed: " + e.Message);
+            }
         }
 
         /// <summary>While the card pointer is up, the player's input node asks for the cursor instead of a lock: the game shows its own cursor, as with the inventory open.</summary>
@@ -269,6 +379,30 @@ namespace QuickSearch
 
             [PatchPrefix]
             private static bool Prefix(PlayerSearchController __instance, SearchableItem searchableItem) => SearchContentsPrefix(__instance, searchableItem);
+        }
+
+        private sealed class ItemClickPatch : QuickSearchTargetPatch
+        {
+            internal ItemClickPatch(MethodBase target) : base(target) { }
+
+            [PatchPrefix]
+            private static bool Prefix(ItemView __instance, PointerEventData.InputButton button, bool doubleClick) => ItemClickPrefix(__instance, button, doubleClick);
+        }
+
+        private sealed class ItemDragPatch : QuickSearchTargetPatch
+        {
+            internal ItemDragPatch(MethodBase target) : base(target) { }
+
+            [PatchPrefix]
+            private static void Prefix(DraggedItemView __instance, PointerEventData eventData) => ItemDragPrefix(__instance, eventData);
+        }
+
+        private sealed class ItemDropPatch : QuickSearchTargetPatch
+        {
+            internal ItemDropPatch(MethodBase target) : base(target) { }
+
+            [PatchPrefix]
+            private static void Prefix(DragItemContext dragItemContext, PointerEventData eventData) => ItemDropPrefix(dragItemContext, eventData);
         }
 
         private sealed class AxesPatch : QuickSearchTargetPatch

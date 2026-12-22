@@ -33,6 +33,19 @@ What changed for IL2CPP (4.1 source untouched; 5.0 fixes stay here):
 Unverified on 1.3.5, check in the first log: `Resources.Load<ItemView>("Prefabs/UGUI/Layouts/grid_layout")` (unsearched
 look), the "Unsearched Panel" child name, the loot-screen view host, legacy `Input` mouse calls, KeyboardShortcut (old type, obsolete).
 
+### Second update, 2026-12-22 (0.4.9 mirrored)
+
+**The 0.4.9 changes are built, tested and packed; not yet run in game.** Joel's 0.4.8 raid: clicks and the context menu work, dragging
+did not. Cause: UI Fixes' force swap key is Alt (`SwapPatches.IsForceSwapPressed`), and he holds Alt for the cursor
+(hold mode), so drops on empty cells and ammo onto magazines were refused. UI Fixes is not in 5PT, so that hook is 4.1 only.
+- `PointerKeys` reads the key raw (KeyboardShortcut.IsPressed is false while any other key is down).
+- `Patches.ApplyItemInput`: ItemView.OnClick (Alt held only for the cursor = plain click), DraggedItemView.OnDrag (icon takes
+  the scale of the grid under it), ItemView.ProcessItem (diagnostics: "Dropped ... on ...").
+- `HandsTakenAway`: meds/food in hands and the weapon coming back keep the card; drawing a weapon with a key still closes it,
+  except within 3 s of the cursor being up. Turning away while using closes it (`GoAway`).
+- `AnchorMath.SingleCap` 0.40 m: one container's card hangs at most that far from its middle (a body's search collider is
+  ~1.7 m long). A crate wider than 0.8 m is therefore overlapped a little at its end. Groups are not capped.
+
 ## State (2026-12-21)
 
 **0.4.5 on main, installed in H:\SPT4.1.X FIKA, not yet run in game.** Joel raids from the FIKA

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.0.0, second update (unreleased; same as 0.4.9)
+
+- Loot screen style: items can be dragged while Alt is held for the cursor (onto other cells, ammo onto magazines), and an Alt-held click no longer equips.
+- Walking, Ctrl+click and R no longer take the cursor away; letting go of Alt in the middle of a drag or with a menu open doesn't either.
+- The cursor can leave the card while any of the game's item windows is open; Escape closes those first.
+- A dragged item is drawn at the size of the grid it is over, so it lands where it is shown.
+- The card stays open while you eat, drink or heal; turning away while doing so closes it.
+- The card hangs closer to bodies and other wide containers.
+
 ## 0.4.7 (unreleased)
 
 - The cursor really stays on the card: Unity's own window confinement replaced it; the card's is now re-applied whenever it is replaced. Logs what it asked for and what held, once per card.

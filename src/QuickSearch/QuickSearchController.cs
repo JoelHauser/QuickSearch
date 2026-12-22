@@ -111,13 +111,17 @@ namespace QuickSearch
             return true;
         }
 
-        /// <summary>The game's context menu is open.</summary>
-        public static bool GameWindowOpen()
+        private static bool ContextMenuUp(ItemUiContext ui) => ui.ContextMenu != null && ui.ContextMenu.gameObject.activeSelf;
+
+        /// <summary>The field, not the SplitDialog property: reading that one makes the dialog.</summary>
+        private static bool SplitUp(ItemUiContext ui) => ui._splitDialog != null && ui._splitDialog.gameObject.activeSelf;
+
+        private static bool Ui(Func<ItemUiContext, bool> test)
         {
             try
             {
                 ItemUiContext ui = ItemUiContext.Instance;
-                return ui != null && ui.ContextMenu != null && ui.ContextMenu.gameObject.activeSelf;
+                return ui != null && test(ui);
             }
             catch (Exception)
             {
@@ -125,24 +129,46 @@ namespace QuickSearch
             }
         }
 
-        /// <summary>The game's context menu or split dialog is open: close it. True if one was.</summary>
-        private static bool CloseGameWindow()
+        private static readonly Func<ItemUiContext, bool> SplitTest = SplitUp;
+        private static readonly Func<ItemUiContext, bool> MenuTest = ui => ContextMenuUp(ui) || SplitUp(ui);
+        private static readonly Func<ItemUiContext, bool> WindowTest = ui => MenuTest(ui) || (ui._windows != null && ui._windows.Count > 0);
+        private static readonly Func<ItemUiContext, bool> CloseTop = CloseTopWindow;
+
+        /// <summary>The game's context menu or its split (amount) dialog is open.</summary>
+        public static bool MenuOpen() => Ui(MenuTest);
+
+        /// <summary>Any of the game's item windows is open: a menu, the split dialog, an inspect or container window.</summary>
+        public static bool GameWindowOpen() => Ui(WindowTest);
+
+        /// <summary>Closes the topmost open one of the game's menus and item windows. True if one was open.</summary>
+        private static bool CloseGameWindow() => Ui(CloseTop);
+
+        private static bool CloseTopWindow(ItemUiContext ui)
         {
-            try
+            if (ContextMenuUp(ui))
             {
-                ItemUiContext ui = ItemUiContext.Instance;
-                if (ui != null && ui.ContextMenu != null && ui.ContextMenu.gameObject.activeSelf)
-                {
-                    ui.ContextMenu.Close();
-                    return true;
-                }
+                ui.ContextMenu.Close();
+                return true;
             }
-            catch (Exception)
+            if (SplitUp(ui))
             {
-                // No menu to close.
+                ui._splitDialog.Hide();
+                return true;
             }
-            return false;
+            int count = ui._windows != null ? ui._windows.Count : 0;
+            if (count == 0)
+            {
+                return false;
+            }
+            ui._windows[count - 1].Window.Close();
+            return true;
         }
+
+        /// <summary>The cursor is up because its key is held (F12: hold instead of toggle).</summary>
+        public static bool PointerHeld => _session != null && _session.PointerActive && Settings.PointerHold.Value;
+
+        /// <summary>The cursor is up over the card.</summary>
+        public static bool PointerUp => _session != null && _session.PointerActive;
 
         /// <summary>From both input hooks. True: the command was Quick Search's.</summary>
         public static bool TryHandleCommand(ECommand command, out InputNode.ETranslateResult result)
@@ -178,6 +204,40 @@ namespace QuickSearch
                         // Hands are in the inventory pose (as with the loot screen up): no aiming,
                         // firing, reloading or weapon checks until the player looks away or closes.
                         // Left click also belongs to the card pointer while it is up.
+                        result = InputNode.ETranslateResult.Block;
+                        return true;
+                    }
+                    return false;
+                case ECommand.ToggleDuck:
+                    if (session.PointerActive && (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)))
+                    {
+                        // Ctrl belongs to the items (Ctrl+click moves them), also when it is bound to crouch.
+                        result = InputNode.ETranslateResult.Block;
+                        return true;
+                    }
+                    return false;
+                case ECommand.SelectFirstPrimaryWeapon:
+                case ECommand.SelectSecondPrimaryWeapon:
+                case ECommand.SelectSecondaryWeapon:
+                case ECommand.QuickSelectSecondaryWeapon:
+                case ECommand.SelectKnife:
+                case ECommand.SelectFastSlot4:
+                case ECommand.SelectFastSlot5:
+                case ECommand.SelectFastSlot6:
+                case ECommand.SelectFastSlot7:
+                case ECommand.SelectFastSlot8:
+                case ECommand.SelectFastSlot9:
+                case ECommand.SelectFastSlot0:
+                case ECommand.PressSlot4:
+                case ECommand.PressSlot5:
+                case ECommand.PressSlot6:
+                case ECommand.PressSlot7:
+                case ECommand.PressSlot8:
+                case ECommand.PressSlot9:
+                case ECommand.PressSlot0:
+                    if (Ui(SplitTest))
+                    {
+                        // Typing an amount must not draw a weapon or use an item.
                         result = InputNode.ETranslateResult.Block;
                         return true;
                     }

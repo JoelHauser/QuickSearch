@@ -268,7 +268,8 @@ namespace QuickSearch.UI
                 }
             }
             float spotDepth = (spot.x - eye.x) * dx + (spot.y - eye.y) * dy + (spot.z - eye.z) * dz;
-            float offset = AnchorMath.EdgeOffset(sighted ? slope : 0f, spotDepth, reach, Gap);
+            float offset = AnchorMath.EdgeOffset(sighted ? slope : 0f, spotDepth, reach, Gap,
+                _containers.Count == 1 ? AnchorMath.SingleCap : float.MaxValue, length);
             spot.x += outward.x * offset;
             spot.z += outward.z * offset;
             return spot;
