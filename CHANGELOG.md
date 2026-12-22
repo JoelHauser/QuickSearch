@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.13 (unreleased)
+
+- Tab closes the card once it has come back from the inventory: Tab opens the inventory, Tab closes it, Tab closes the card. The hints on the card say so.
+
 ## 0.4.12 (unreleased)
 
 - Clicking a button in the game's right-click menu (Discard) no longer also presses TAKE ALL behind it. Dropping a dragged item on the bar doesn't either.
