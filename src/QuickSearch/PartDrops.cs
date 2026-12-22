@@ -12,13 +12,11 @@ namespace QuickSearch
     /// <summary>
     /// Weapon parts dragged with a card open. The game puts a part on a free slot by itself; two drops it only refuses are
     /// added here: onto a slot that already has a part (the two change places, as UI Fixes does it), and off the card (the
-    /// part goes to the player's own gear, which the loot screen would show beside it). Every drop's result is logged until
-    /// changing parts from the card is confirmed on SPT 5.
+    /// part goes to the player's own gear, which the loot screen would show beside it). With item transfer
+    /// logging on (F12), every drop's result is logged.
     /// </summary>
     internal static class PartDrops
     {
-        private static int _reported;
-
         /// <summary>From the ItemView.ProcessItem prefix. True: done here, the game's own handling is skipped.</summary>
         public static bool TryHandle(ItemView view, DragItemContext dragged, PointerEventData eventData)
         {
@@ -145,10 +143,9 @@ namespace QuickSearch
 
         private static void Say(Item item, string where, string result)
         {
-            if (_reported < 100)
+            if (Diagnostics.Transfers)
             {
-                _reported++;
-                QuickSearchPlugin.Logger.LogInfo("Drop: " + item.TemplateId + " on " + where + ": " + result + ".");
+                Diagnostics.Debug("Drop: " + item.TemplateId + " on " + where + ": " + result + ".");
             }
         }
     }

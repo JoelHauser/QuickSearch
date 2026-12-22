@@ -91,7 +91,8 @@ did not. Cause: UI Fixes' force swap key is Alt (`SwapPatches.IsForceSwapPressed
 ### SOLVED 2026-12-22: locked after inspecting, and inspect window deaf (both 5.0 only)
 
 - Lock: 5.0 has a new ECommand.PressAlternativeShooting (149, right mouse) that KnifeInputTranslator turns into MakeAlternativeKick. The card did not block it, so right-click > Inspect swung the knife in the looting pose; Kick never ends there. The 17:26 log shows "melee Kick" in the pose. Not in 4.1 (its 0.4.16 guard is a precaution).
-- Deaf inspect window: EInputEnabler.Console (what the card's cursor used) makes UpdateActiveness set interactable/blocksRaycasts false on every item window. The card uses Notes now. Needs a raid to confirm.
+- Deaf inspect window: EInputEnabler.Console (what the card's cursor used) makes UpdateActiveness set interactable/blocksRaycasts false on every item window. The card uses Notes now.
+- CONFIRMED in game 2026-12-22 (3da3574, 17:30 raid + Joel): no lock, parts come off and go back on. The input-state trace, key watch and always-on drop/hands lines were removed after it (git show 3da3574 to get them back).
 - When porting: diff the ECommand enum; new commands slip past command filters.
 
 ### History: everything locked after inspecting a weapon from the card
@@ -100,7 +101,6 @@ did not. Cause: UI Fixes' force swap key is Alt (`SwapPatches.IsForceSwapPressed
 - Ruled out by disassembly: UIEventSystem window scopes (InfoWindow.IsModal is false; Window.TranslateInput only blocks when modal), an operation queue (SinglePlayerInventoryController.ExecuteAsync runs synchronously in 5.0), an orphaned (un)load event (only blocks related items).
 - Not ruled out: a weapon operation that never returns to Idling (FirearmController.CanExecute, InCanNotBeInterruptedOperation). HandsWatch.WatchOperation now ends one after 25 s.
 - Fourth raid 17:15 (e4afc2c6) CAUGHT IT: KnifeController in hands, key 1 -> ProcessStatus Scheduled + RemoveFromHandsEventArgs of the knife for 10 s; FastForward did nothing, "letting go" freed it. By elimination the knife was in Kick (Kick has no FastForward and no SetInventoryOpened, HideWeapon only plans; checked in the 5.0 binary). The trace had no operation name, so Kick is inferred, not seen. MeleeGuard + HandsWatch.WatchSwing are the fix; the trace now prints "melee <operation>".
-- Next log: read "Input state:" (WindowInput.Trace, starts at the first item window opened on a card, one line per change, max 80) and "Key ... changed nothing" lines. Remove both once explained.
 
 ## State (2026-12-21)
 

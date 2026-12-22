@@ -153,14 +153,13 @@ namespace QuickSearch
             string change = weapon == null || (!cardOpen && _change == null) ? null : Change(weapon.CurrentOperation);
             if (change != _change)
             {
-                // Always logged on SPT 5 until part changes from the card are confirmed there.
                 if (_change != null)
                 {
-                    QuickSearchPlugin.Logger.LogInfo("Hands: " + _change + " ended after " + (now - _since).ToString("F1") + " s.");
+                    Diagnostics.Debug("Hands: " + _change + " ended after " + (now - _since).ToString("F1") + " s.");
                 }
                 if (change != null)
                 {
-                    QuickSearchPlugin.Logger.LogInfo("Hands: " + change + " (" + Describe(weapon) + ").");
+                    Diagnostics.Debug("Hands: " + change + " (" + Describe(weapon) + ").");
                 }
                 _change = change;
                 _since = now;

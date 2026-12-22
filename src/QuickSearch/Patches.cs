@@ -285,7 +285,6 @@ namespace QuickSearch
         {
             try
             {
-                WindowInput.Seen(command);
                 if (command == ECommand.EndInteracting && ActivationInput.IsPending)
                 {
                     ActivationInput.End();
