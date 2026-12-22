@@ -10,6 +10,13 @@ version: `CHANGELOG.md`.
 
 ## State (2026-12-22)
 
+**0.4.15 change (built, tested, not yet run):** second stuck raid in 5PT (2026-12-22 16:43): no weapon keys, no melee, no item moves, and
+0.4.14's HandsWatch logged nothing. CAUSE STILL NOT PROVEN. What fits: `Player.ProcessStatus` never back to None (`InventoryController.Locked`;
+every `CheckAction` fails), or a hanging `InOutHandsProcessEventArgs` (raised while a part of the held weapon changes; not an
+`IUninterruptibleEventArgs`, so 0.4.14 couldn't see it). `PlayerInputTranslator.SetSlotItem` refuses both silently. HandsWatch now watches both
+for the rest of the raid after the first card: `FastForwardCurrentOperations`, then 2 s later drops the events and the lock. Log lines: "The
+hands have been held for ...", "Still held by ...", "The hands are free again.". KeepPose never acts while ProcessStatus isn't None.
+
 **0.4.14 change (built, tested, not yet run):** Joel got stuck ("busy") hands in 5PT after editing a weapon from the card. CAUSE NOT
 PROVEN: no error logged and diagnostics were off. The M4A1's weapon animator (only one checked, 4.1 bundle) can finish part/magazine changes from the idle or the
 looting pose alike, so the pose alone shouldn't hang one. Added: `HandsWatch` (a part/magazine change begun with a card open and running

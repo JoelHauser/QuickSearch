@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.15 (unreleased)
+
+- Weapons, melee, items and the inventory can no longer stay locked for the rest of a raid after using the card: a hands change that hangs is finished after a few seconds (8, or 15 for an item event) and logged.
+
 ## 0.4.14 (unreleased)
 
 - Changing a part or magazine of the weapon in your hands from the card can no longer leave your hands stuck: a change that hangs is finished after 8 seconds and logged.
