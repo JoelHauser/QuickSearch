@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.10 (unreleased)
+
+- Loading and unloading magazines works on the card, by dragging or from the right-click menu. Closing the card or turning away stops it, as closing the loot screen does.
+
 ## 0.4.9 (unreleased)
 
 - Loot screen style: items can be dragged while Alt is held for the cursor (onto other cells, ammo onto magazines) with UI Fixes installed, and an Alt-held click no longer equips.

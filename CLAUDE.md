@@ -10,6 +10,11 @@ version: `CHANGELOG.md`.
 
 ## State (2026-12-22)
 
+**0.4.10 built, tested and packed; not yet run in game.** Joel's 0.4.9 raid: moving items works, packing and unloading did
+nothing. Cause: `PlayerInventoryController._nextProcessLocked` starts true and only `InventoryScreen.Show` clears it, so
+`LoadMagazine`/`UnloadMagazine` both failed silently. `QuickSearchSession.AllowLoading` clears it with the looting pose and
+sets it again (plus `StopProcesses`) in `RestoreHands`, as the screen's Close does.
+
 **0.4.9 built, tested and packed; not yet run in game.** Joel's 0.4.8 raid: clicks and the context menu work, dragging
 did not. Cause: UI Fixes' force swap key is Alt (`SwapPatches.IsForceSwapPressed`), and he holds Alt for the cursor
 (hold mode), so drops on empty cells and ammo onto magazines were refused. Fixed by a postfix on that method (only our Alt held = not pressed; the other Alt key still force-swaps).

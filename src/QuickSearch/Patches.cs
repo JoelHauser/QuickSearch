@@ -147,6 +147,18 @@ namespace QuickSearch
 
         private static int _dropsReported;
 
+        /// <summary>What the game says to this drop (a dry run, the one it does itself next).</summary>
+        private static string DropAnswer(UnityEngine.GameObject over, DragItemContext dragged, ItemView target)
+        {
+            IContainerView container = over != null ? over.GetComponentInParent<IContainerView>() : null;
+            if (container == null || dragged == null)
+            {
+                return "";
+            }
+            bool accepted = container.CanAccept(dragged, target != null ? target.ItemContext : null, out var operation);
+            return accepted ? ", accepted" : ", refused (" + (operation.Error != null ? operation.Error.ToString() : "no reason given") + ")";
+        }
+
         /// <summary>9. ItemView.ProcessItem (diagnostics): what a drag was dropped on.</summary>
         private static void ItemDropPrefix(DragItemContext dragItemContext, PointerEventData eventData)
         {
@@ -163,7 +175,7 @@ namespace QuickSearch
                 Diagnostics.Debug("Dropped " + dragItemContext?.Item?.TemplateId + " on " + (over != null ? over.name : "nothing")
                     + (target != null && target.Item != null ? ", item " + target.Item.TemplateId : "")
                     + (grid != null && dragItemContext != null ? ", cell " + grid.CalculateItemLocation(dragItemContext) : ", no grid")
-                    + ", only the cursor key held: " + PointerKeys.OnlyModifierHeld() + ".");
+                    + ", only the cursor key held: " + PointerKeys.OnlyModifierHeld() + DropAnswer(over, dragItemContext, target) + ".");
             }
             catch (Exception e)
             {
