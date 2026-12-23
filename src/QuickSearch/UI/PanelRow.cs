@@ -17,7 +17,9 @@ namespace QuickSearch.UI
             /// <summary>Loot screen style: the game's own container view for one section, hosted on the card.</summary>
             Host,
             Pending,
-            Empty
+            Empty,
+            /// <summary>A cabinet's name over the row of its drawers, when a group has more than one cabinet.</summary>
+            Caption
         }
 
         public RowKind Kind;
@@ -53,9 +55,17 @@ namespace QuickSearch.UI
         public int GridWidth;
         public int GridHeight;
 
+        /// <summary>For a heading: which row of tiles it goes in (<see cref="ContainerSection.Line"/>).</summary>
+        public int Line = -1;
+
+        public static PanelRow Caption(int line, string label)
+        {
+            return new PanelRow { Kind = RowKind.Caption, Key = label, Text = label, Line = line };
+        }
+
         public static PanelRow Heading(ContainerSection section, string label, string state)
         {
-            return new PanelRow { Kind = RowKind.Heading, Key = section, Text = label, State = state };
+            return new PanelRow { Kind = RowKind.Heading, Key = section, Text = label, State = state, Line = section.Line };
         }
 
         public static PanelRow ForItem(ContainerSection section, Item item, bool busy)

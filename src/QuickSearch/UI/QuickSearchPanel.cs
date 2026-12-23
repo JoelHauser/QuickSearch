@@ -58,6 +58,9 @@ namespace QuickSearch.UI
 
         // ---- geometry (UI units before the scale setting) --------------------------------
         private const float Width = 304f;
+
+        /// <summary>The widest the card gets for a cabinet's row of drawers; more than fit in that are drawn smaller.</summary>
+        private const float MaxWidth = 560f;
         private const float Pad = 10f;
         private const float HeaderHeight = 34f;
         private const float ItemHeight = 30f;
@@ -624,14 +627,15 @@ namespace QuickSearch.UI
             {
                 PlanTiles(rows);
                 // Shown whole: a tall group is made smaller until all of it fits.
-                for (int tries = 0; tries < 12 && _tilesEnd + 8f > room; tries++)
+                for (int tries = 0; tries < 12 && (_tilesEnd + 8f > room || _tilesWidth + 2f * Pad > MaxWidth); tries++)
                 {
                     _hostScale *= 0.92f;
                     _cell *= 0.92f;
                     PlanTiles(rows);
                 }
             }
-            else if (gridRows > 0)
+            _width = _tileMode ? Mathf.Max(Width, _tilesWidth + 2f * Pad) : Width;
+            if (!_tileMode && gridRows > 0)
             {
                 _cell = Mathf.Min(_cell, Mathf.Max(MinCell, (room - 10f - grids * GridGap) / gridRows));
             }
@@ -645,6 +649,7 @@ namespace QuickSearch.UI
             float gridLeft = 0f;
             float gridTop = 0f;
             int tile = -1;
+            int captions = 0;
             float tileGridY = 0f;
             float tilesBottom = 4f;
             for (int i = 0; i < rows.Count; i++)
@@ -661,7 +666,16 @@ namespace QuickSearch.UI
 
                 bool placeInGrid = model.InGrid && inGrid;
                 bool placed = false;
-                if (_tileMode && model.Kind == PanelRow.RowKind.Heading)
+                if (_tileMode && model.Kind == PanelRow.RowKind.Caption && captions < _lineY.Count)
+                {
+                    inGrid = false;
+                    row.X = tile + 1 < _tileX.Count ? _tileX[tile + 1] : Pad;
+                    row.Width = _width - 2f * Pad;
+                    row.Height = CaptionHeight;
+                    row.TargetY = _lineY[captions++];
+                    placed = true;
+                }
+                else if (_tileMode && model.Kind == PanelRow.RowKind.Heading)
                 {
                     tile++;
                     inGrid = false;
@@ -794,7 +808,7 @@ namespace QuickSearch.UI
             _viewportHeight = FitMath.Viewport(_contentHeight, hosts > 0 || grids > 0, room, maxRows * ItemHeight + 8f);
             float footer = string.IsNullOrEmpty(_hints.text) || !_hints.gameObject.activeSelf ? 0f : FooterHeight;
             _viewport.sizeDelta = new Vector2(0f, _viewportHeight);
-            _rect.sizeDelta = new Vector2(Width, HeaderHeight + _viewportHeight + TakeAllSpace + footer + 2f);
+            _rect.sizeDelta = new Vector2(_width, HeaderHeight + _viewportHeight + TakeAllSpace + footer + 2f);
             LayoutTakeAll(footer);
 
             SetSelection(selectedIndex);
@@ -819,6 +833,13 @@ namespace QuickSearch.UI
         private const float TileGapY = 12f;
         private bool _tileMode;
         private float _hostScale = 1f;
+
+        /// <summary>The card's width now: <see cref="Width"/>, or wider for a cabinet's row of drawers.</summary>
+        private float _width = Width;
+        private float _tilesWidth;
+        private readonly List<int> _tileLine = new List<int>();
+        private readonly List<float> _lineY = new List<float>();
+        private const float CaptionHeight = 16f;
         /// <summary>A single hosted view is scaled down to stay under this height.</summary>
         private const float MaxHostHeight = 460f;
 
@@ -840,7 +861,7 @@ namespace QuickSearch.UI
 
         /// <summary>
         /// Where each container's tile goes: its width is its widest grid, its height its label and
-        /// grids; tiles flow left to right and wrap, and each line of tiles is centred in the card.
+        /// grids; where they go is <see cref="TileMath"/>'s.
         /// </summary>
         private void PlanTiles(List<PanelRow> rows)
         {
@@ -848,10 +869,16 @@ namespace QuickSearch.UI
             _tileY.Clear();
             _tileW.Clear();
             _tileH.Clear();
+            _tileLine.Clear();
+            float caption = 0f;
             for (int i = 0; i < rows.Count; i++)
             {
                 if (rows[i].Kind != PanelRow.RowKind.Heading)
                 {
+                    if (rows[i].Kind == PanelRow.RowKind.Caption)
+                    {
+                        caption = CaptionHeight + 2f;
+                    }
                     continue;
                 }
                 float w = 0f;
@@ -874,35 +901,13 @@ namespace QuickSearch.UI
                 }
                 _tileW.Add(Mathf.Max(w, 3f * _cell));
                 _tileH.Add(h);
+                _tileLine.Add(rows[i].Line);
                 _tileX.Add(0f);
                 _tileY.Add(0f);
             }
 
-            float usable = Width - 2f * Pad;
-            float y = 4f;
-            int start = 0;
-            while (start < _tileW.Count)
-            {
-                float lineWidth = _tileW[start];
-                float lineHeight = _tileH[start];
-                int end = start + 1;
-                while (end < _tileW.Count && lineWidth + TileGapX + _tileW[end] <= usable)
-                {
-                    lineWidth += TileGapX + _tileW[end];
-                    lineHeight = Mathf.Max(lineHeight, _tileH[end]);
-                    end++;
-                }
-                float x = Pad + Mathf.Round((usable - lineWidth) * 0.5f);
-                for (int k = start; k < end; k++)
-                {
-                    _tileX[k] = x;
-                    _tileY[k] = y;
-                    x += _tileW[k] + TileGapX;
-                }
-                y += lineHeight + TileGapY;
-                start = end;
-            }
-            _tilesEnd = y;
+            _tilesWidth = TileMath.Place(_tileW, _tileH, _tileLine, Width - 2f * Pad, Pad, 4f, TileGapX, TileGapY, caption,
+                _tileX, _tileY, _lineY, out _tilesEnd);
         }
 
         /// <summary>Where the last line of tiles ends.</summary>
@@ -993,7 +998,7 @@ namespace QuickSearch.UI
             _takeAllShown = visible;
             _takeAllBack.gameObject.SetActive(visible);
             float footer = string.IsNullOrEmpty(_hints.text) || !_hints.gameObject.activeSelf ? 0f : FooterHeight;
-            _rect.sizeDelta = new Vector2(Width, HeaderHeight + _viewportHeight + TakeAllSpace + footer + 2f);
+            _rect.sizeDelta = new Vector2(_width, HeaderHeight + _viewportHeight + TakeAllSpace + footer + 2f);
             LayoutTakeAll(footer);
         }
 
@@ -1053,7 +1058,7 @@ namespace QuickSearch.UI
             {
                 float bottom = height - footer - TakeAllBelow;
                 onTakeAll = fromTop <= bottom && fromTop >= bottom - TakeAllBar
-                            && _pointerAt.x >= Pad && _pointerAt.x <= Width - Pad;
+                            && _pointerAt.x >= Pad && _pointerAt.x <= _width - Pad;
             }
             SetTakeAllHover(onTakeAll);
             if (onTakeAll || fromTop < HeaderHeight || fromTop > HeaderHeight + _viewportHeight)
@@ -1070,7 +1075,7 @@ namespace QuickSearch.UI
                     continue;
                 }
                 float left = row.Width > 0f ? row.X : 0f;
-                float right = row.Width > 0f ? row.X + row.Width : Width;
+                float right = row.Width > 0f ? row.X + row.Width : _width;
                 if (x >= left && x < right && y >= row.Y && y < row.Y + row.Height)
                 {
                     return i;
@@ -1629,6 +1634,22 @@ namespace QuickSearch.UI
                     }
                     Clip(row, true);
                     TakesClicks(row, true);
+                    return;
+
+                case PanelRow.RowKind.Caption:
+                    row.Height = CaptionHeight;
+                    UnbindIcon(row);
+                    row.Item = null;
+                    row.IconBack.gameObject.SetActive(false);
+                    Place(row.Left, 0f, 0f);
+                    row.Left.fontSize = 10.5f;
+                    row.Left.characterSpacing = 1.5f;
+                    row.Left.fontStyle = FontStyles.Bold;
+                    row.Left.alignment = TextAlignmentOptions.BottomLeft;
+                    row.Left.color = TitleColor;
+                    row.Left.text = model.Text;
+                    row.Right.gameObject.SetActive(false);
+                    row.Underline.gameObject.SetActive(false);
                     return;
 
                 case PanelRow.RowKind.Heading when _tileMode:

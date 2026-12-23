@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.18 (unreleased)
+
+- Filing cabinets: all of a cabinet's drawers are shown in one row (they wrapped 3 + 1), and with several cabinets each has its own row with its name over it. The card gets wider to fit.
+
 ## 0.4.17 (unreleased)
 
 - Smoother: opening the card no longer builds everything in one frame (most noticeable on cabinets with several drawers), and an open card does less work each frame and each time an item is found.

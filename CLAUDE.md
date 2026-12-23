@@ -10,6 +10,10 @@ version: `CHANGELOG.md`.
 
 ## State (2026-12-23)
 
+**0.4.18 (2026-12-23, Joel's request): one row per cabinet.** Built, 30 tests, NOT installed, unrun, unpushed. `ContainerSection.Line` =
+cabinet index (jackets -1: they still wrap); `UI/TileMath.cs` places the tiles (unit tested), rows share a left edge; the card widens
+(`_width`, up to `MaxWidth` 560, then tiles shrink). More than one cabinet: a `Caption` row "CABINET n" over each, drawers just "DRAWER n".
+
 **0.4.17 (performance audit, 2026-12-23): built, 26 tests pass, installed in FIKA 2026-12-23 (95b164e6), unrun, unpushed.** Before it (0.4.12 raid log): 90-140 us a
 frame, 2.0-3.2 ms per redraw with four drawers, 5-20 ms on opening. What changed:
 - `VanillaGrid.GridsChanged` searched the whole hosted view (every item view in it) every frame, per container. It now reads the
