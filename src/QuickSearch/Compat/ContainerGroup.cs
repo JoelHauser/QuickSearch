@@ -13,6 +13,15 @@ namespace QuickSearch.Compat
         /// <summary>The heading over its items, e.g. "DRAWER 2"; null for a container shown alone.</summary>
         public string Label;
 
+        /// <summary>The heading when its cabinet's name stands over the row it is in, e.g. "DRAWER 2".</summary>
+        public string ShortLabel;
+
+        /// <summary>The cabinet it belongs to (0, 1...): all of a cabinet's drawers go in one row. -1: rows fill up and wrap.</summary>
+        public int Line = -1;
+
+        /// <summary>The cabinet's name, when there is more than one, else null.</summary>
+        public string LineLabel;
+
         public bool IsOpened;
     }
 

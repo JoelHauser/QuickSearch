@@ -1,7 +1,8 @@
 # Changelog
 
-## 2.0.0 (unreleased; same features as 0.4.17)
+## 2.0.0 (unreleased; same features as 0.4.18)
 
+- Filing cabinets: all of a cabinet's drawers are shown in one row (they wrapped 3 + 1), and with several cabinets each has its own row with its name over it. The card gets wider to fit.
 - Smoother: opening the card no longer builds everything in one frame, and an open card does less work each frame and each time an item is found.
 - The card's cursor no longer slows down unrelated parts of the game, bots among them.
 - The card no longer fails on containers with an unusual (mesh) shape.

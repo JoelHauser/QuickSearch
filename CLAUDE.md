@@ -14,6 +14,10 @@ version: `CHANGELOG.md`.
 builds go there; H:\SPT5.X is gone). Built 0 errors against the old SPT5.X interop, SPT IL2CPP analyzer clean, jitcheck
 0 invalid.
 
+**As 4.1's 0.4.18 (2026-12-23, Joel's request): one row per cabinet.** Built, 30 tests, NOT installed, unrun, unpushed. `ContainerSection.Line` =
+cabinet index (jackets -1: they still wrap); `UI/TileMath.cs` places the tiles (unit tested), rows share a left edge; the card widens
+(`_width`, up to `MaxWidth` 560, then tiles shrink). More than one cabinet: a `Caption` row "CABINET n" over each, drawers just "DRAWER n".
+
 **2026-12-23, performance audit: level with 4.1's 0.4.17. Built, tests + jitcheck clean, installed in H:\5PT 2026-12-23 (1493790f), unrun, unpushed.**
 - `VanillaGrid.GridsChanged` searched the whole hosted view (every item view in it) every frame, per container. It now reads the
   known grids' sizes and searches only every 0.25 s, or while it has no grid / one went away.

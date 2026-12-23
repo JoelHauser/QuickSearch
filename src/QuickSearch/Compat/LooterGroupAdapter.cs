@@ -147,6 +147,9 @@ namespace QuickSearch.Compat
                 if (_kind == Kind.Cabinet)
                 {
                     int cabinet = (int)_entryCabinet.GetValue(entry) + 1;
+                    section.Line = cabinet - 1;
+                    section.LineLabel = cabinets > 1 ? "CABINET " + cabinet : null;
+                    section.ShortLabel = "DRAWER " + index;
                     section.Label = cabinets > 1 ? "CABINET " + cabinet + "  ·  DRAWER " + index : "DRAWER " + index;
                 }
                 else

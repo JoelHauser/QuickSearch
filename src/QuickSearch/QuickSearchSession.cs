@@ -764,6 +764,7 @@ namespace QuickSearch
                 CloseHosts();
             }
             _rows.Clear();
+            int line = -1;
             foreach (ContainerSection section in _display)
             {
                 bool searching = IsSearching(section);
@@ -773,7 +774,14 @@ namespace QuickSearch
                 int known = CollectItems(section);
                 if (section.Label != null)
                 {
-                    _rows.Add(PanelRow.Heading(section, section.Label, SectionState(searching, searched, unknown, known)));
+                    // Drawn as grids, a cabinet is a row of drawers with its name over it; in a list every heading says it all.
+                    bool named = (lootScreen || gridStyle) && section.LineLabel != null;
+                    if (named && section.Line != line)
+                    {
+                        _rows.Add(PanelRow.Caption(section.Line, section.LineLabel));
+                    }
+                    line = section.Line;
+                    _rows.Add(PanelRow.Heading(section, named ? section.ShortLabel : section.Label, SectionState(searching, searched, unknown, known)));
                 }
                 if (lootScreen && _hosts.TryGetValue(section, out VanillaGrid host) && host.Rect != null)
                 {
