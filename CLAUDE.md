@@ -14,7 +14,7 @@ version: `CHANGELOG.md`.
 builds go there; H:\SPT5.X is gone). Built 0 errors against the old SPT5.X interop, SPT IL2CPP analyzer clean, jitcheck
 0 invalid.
 
-**2026-12-23, performance audit: level with 4.1's 0.4.17. Built, tests + jitcheck clean, NOT installed, unrun, unpushed.**
+**2026-12-23, performance audit: level with 4.1's 0.4.17. Built, tests + jitcheck clean, installed in H:\5PT 2026-12-23 (1493790f), unrun, unpushed.**
 - `VanillaGrid.GridsChanged` searched the whole hosted view (every item view in it) every frame, per container. It now reads the
   known grids' sizes and searches only every 0.25 s, or while it has no grid / one went away.
 - A redraw (each item found) switched each host row's `RectMask2D` off and on (re-clips every graphic in the view), forced a layout of
