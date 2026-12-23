@@ -10,7 +10,7 @@ version: `CHANGELOG.md`.
 
 ## State (2026-12-23)
 
-**0.4.17 (performance audit, 2026-12-23): built, 26 tests pass, NOT installed, unrun, unpushed.** Before it (0.4.12 raid log): 90-140 us a
+**0.4.17 (performance audit, 2026-12-23): built, 26 tests pass, installed in FIKA 2026-12-23 (95b164e6), unrun, unpushed.** Before it (0.4.12 raid log): 90-140 us a
 frame, 2.0-3.2 ms per redraw with four drawers, 5-20 ms on opening. What changed:
 - `VanillaGrid.GridsChanged` searched the whole hosted view (every item view in it) every frame, per container. It now reads the
   known grids' sizes and searches only every 0.25 s, or while it has no grid / one went away.
@@ -162,7 +162,7 @@ screen pays) and a few unexplained 2-3.5 ms frames outside the measured parts.
 
 ## Next
 
-1. Joel's first 4.1 raid on 0.4.17 (0.4.16 is what FIKA holds): the 0.4.17 checks above; Tab closing a returned card, looting pose after using an item, changing parts of the held weapon, melee out.
+1. Joel's first 4.1 raid on 0.4.17 (installed in FIKA): the 0.4.17 checks above; Tab closing a returned card, looting pose after using an item, changing parts of the held weapon, melee out.
 2. Then a release (4.1 and 5.0 together), only on Joel's word.
 3. Grid style still blinks on moves (rebuild on remove/add); only matters if Joel keeps using it.
 
