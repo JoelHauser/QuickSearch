@@ -16,14 +16,14 @@ namespace QuickSearch
         private static int _frames;
 
         /// <summary>Time spent this frame in the parts that can be slow, in Stopwatch ticks.</summary>
-        public static long Values, Rows, Icons, Place;
+        public static long Values, Rows, Icons, Place, Views, Measure;
 
         /// <summary>A frame slower than this (microseconds) logs where its time went.</summary>
         private const double SlowFrame = 2000.0;
 
         public static void Begin()
         {
-            Values = Rows = Icons = Place = 0;
+            Values = Rows = Icons = Place = Views = Measure = 0;
             Watch.Restart();
         }
 
@@ -41,7 +41,7 @@ namespace QuickSearch
             if (ticks * perTick > SlowFrame && Diagnostics.Enabled)
             {
                 // Stopwatch ticks and timestamps share Stopwatch.Frequency.
-                Diagnostics.Debug("Slow frame: " + (ticks * perTick).ToString("F0") + " us. Item values " + (Values * perTick).ToString("F0")
+                Diagnostics.Debug("Slow frame: " + (ticks * perTick).ToString("F0") + " us. Making the game's view " + (Views * perTick).ToString("F0") + " us, measuring it " + (Measure * perTick).ToString("F0") + " us, item values " + (Values * perTick).ToString("F0")
                                   + " us, laying out rows " + (Rows * perTick).ToString("F0") + " us (of which item icons " + (Icons * perTick).ToString("F0")
                                   + " us), placing the card " + (Place * perTick).ToString("F0") + " us.");
             }

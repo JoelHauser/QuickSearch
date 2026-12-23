@@ -315,13 +315,6 @@ namespace QuickSearch
             return true;
         }
 
-        /// <summary>From the ShouldLockCursor hook: the card pointer is up for this player.</summary>
-        public static bool WantsCursor(PlayerOwner owner)
-        {
-            QuickSearchSession session = _session;
-            return session != null && owner?.TryCast<GamePlayerOwner>() is GamePlayerOwner gamePlayerOwner && Owns(gamePlayerOwner) && session.PointerActive;
-        }
-
         private static EftGamePlayerOwner _returnOwner;
         private static LootableContainer _returnContainer;
         private static SearchableItem _returnItem;

@@ -14,7 +14,22 @@ version: `CHANGELOG.md`.
 builds go there; H:\SPT5.X is gone). Built 0 errors against the old SPT5.X interop, SPT IL2CPP analyzer clean, jitcheck
 0 invalid.
 
-**LEAVING OFF 2026-12-22: level with 4.1's 0.4.16** (only the UI Fixes hook is 4.1 only; `PartDrops`, `WindowInput` are 5.0 only). Everything Joel
+**2026-12-23, performance audit: level with 4.1's 0.4.17. Built, tests + jitcheck clean, NOT installed, unrun, unpushed.**
+- `VanillaGrid.GridsChanged` searched the whole hosted view (every item view in it) every frame, per container. It now reads the
+  known grids' sizes and searches only every 0.25 s, or while it has no grid / one went away.
+- A redraw (each item found) switched each host row's `RectMask2D` off and on (re-clips every graphic in the view), forced a layout of
+  every container and re-set unchanged headings. `Configure` now skips hosts and headings already drawn; `Measure` forces a layout only
+  after a change. The first redraw no longer always causes a second one.
+- Opening: the game's views are made one a frame (`BuildHosts`), rows drawn the frame after, card invisible until then (`_filled`).
+  Before, all in one frame: 5-10 ms for one container, 20 ms for four drawers. It was only logged when coming back from the
+  inventory; a normal opening ran in the input hook, outside `FrameCost`. Now it all runs in Tick. One view is still the game's own cost.
+- The wheel's outline is written only when it moved. "Slow frame" lines now also split out making and measuring the game's view.
+- 5.0 only: the `PlayerOwner.ShouldLockCursor` hook is gone. It returns a constant, so IL2CPP shares its native body with 322 other
+  methods (bot AI among them) and our detour ran for all of them, all raid (Il2CppInterop warns about it at startup). `GameCursor.cs`
+  sets the game's own `InputManager._forceShowCursor` instead; checked in GameAssembly: `InputManager.Update` ors it in every frame.
+  Check in raid: the cursor comes up with Alt and goes away with it, with the card, and at raid end; that startup warning is gone.
+
+**Before that, 2026-12-22: level with 4.1's 0.4.16** (only the UI Fixes hook is 4.1 only; `PartDrops`, `WindowInput` are 5.0 only). Everything Joel
 tried works in raid (inspect, parts off and on, magazine loading, weapon changes). Installed in H:\5PT: 05a6f35 (f22d1667), which only removes logging from the
 build he ran. Pushed. Not released.
 

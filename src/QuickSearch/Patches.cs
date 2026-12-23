@@ -47,8 +47,8 @@ namespace QuickSearch
             Enable(new SearchContentsPatch(Require(Declared(typeof(PlayerSearchController), nameof(PlayerSearchController.SearchContents), 1))));
         }
 
-        /// <summary>6. GamePlayerOwner.TranslateAxes + PlayerOwner.ShouldLockCursor: the card's mouse. Optional: without them
-        /// the card works, the cursor doesn't.</summary>
+        /// <summary>6. GamePlayerOwner.TranslateAxes: the card's mouse (the cursor itself: GameCursor). Optional: without it
+        /// the card works, the view turns with the cursor.</summary>
         public static void ApplyOptional(Harmony harmony)
         {
             MethodInfo axes = Declared(typeof(GamePlayerOwner), nameof(GamePlayerOwner.TranslateAxes), 1);
@@ -60,15 +60,6 @@ namespace QuickSearch
             try
             {
                 Enable(new AxesPatch(axes));
-                MethodInfo cursor = Declared(typeof(PlayerOwner), nameof(PlayerOwner.ShouldLockCursor), 0);
-                if (cursor != null)
-                {
-                    Enable(new CursorPatch(cursor));
-                }
-                else
-                {
-                    Diagnostics.Error("PlayerOwner.ShouldLockCursor not found: no cursor on the card.");
-                }
             }
             catch (Exception e)
             {
@@ -208,22 +199,6 @@ namespace QuickSearch
             catch (Exception e)
             {
                 Diagnostics.Debug("Colouring a slot failed: " + e.Message);
-            }
-        }
-
-        /// <summary>While the card pointer is up, the player's input node asks for the cursor instead of a lock: the game shows its own cursor, as with the inventory open.</summary>
-        private static void CursorPostfix(PlayerOwner __instance, ref ECursorResult __result)
-        {
-            try
-            {
-                if (__result != ECursorResult.ShowCursor && QuickSearchController.WantsCursor(__instance))
-                {
-                    __result = ECursorResult.ShowCursor;
-                }
-            }
-            catch (Exception e)
-            {
-                Diagnostics.Error("Card cursor failed: " + e);
             }
         }
 
@@ -427,14 +402,6 @@ namespace QuickSearch
 
             [PatchPrefix]
             private static void Prefix(GamePlayerOwner __instance, ref Il2CppStructArray<float> axes) => AxesPrefix(__instance, ref axes);
-        }
-
-        private sealed class CursorPatch : QuickSearchTargetPatch
-        {
-            internal CursorPatch(MethodBase target) : base(target) { }
-
-            [PatchPostfix]
-            private static void Postfix(PlayerOwner __instance, ref ECursorResult __result) => CursorPostfix(__instance, ref __result);
         }
     }
 }
