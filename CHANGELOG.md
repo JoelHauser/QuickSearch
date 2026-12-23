@@ -4,6 +4,7 @@
 
 - Smoother: opening the card no longer builds everything in one frame, and an open card does less work each frame and each time an item is found.
 - The card's cursor no longer slows down unrelated parts of the game, bots among them.
+- The card no longer fails on containers with an unusual (mesh) shape.
 - Weapons, melee, items and the inventory can no longer stay locked for the rest of a raid after using the card: a hands change that hangs is finished after a few seconds (8, or 15 for an item event) and logged.
 - The game's inspect and container windows opened from the card are closed one by one with it, so one that fails to close can't leave the rest open.
 - Any weapon action that hangs (not only part changes) is finished after 25 seconds and logged.

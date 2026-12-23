@@ -372,10 +372,10 @@ namespace QuickSearch.UI
             return false;
         }
 
+        /// <summary>SPT 5: MeshCollider.convex can't be asked (the client lacks that engine call, it throws), so mesh colliders are measured by their bounds.</summary>
         private static bool CanUseClosestPoint(Collider collider)
         {
-            return collider?.TryCast<BoxCollider>() != null || collider?.TryCast<SphereCollider>() != null || collider?.TryCast<CapsuleCollider>() != null
-                   || (collider?.TryCast<MeshCollider>() is MeshCollider mesh && mesh.convex);
+            return collider?.TryCast<BoxCollider>() != null || collider?.TryCast<SphereCollider>() != null || collider?.TryCast<CapsuleCollider>() != null;
         }
     }
 }
