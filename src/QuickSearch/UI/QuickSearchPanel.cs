@@ -110,6 +110,12 @@ namespace QuickSearch.UI
 
             /// <summary>Picked up by the mouse: drawn dimmed until dropped.</summary>
             public bool Dragged;
+
+            /// <summary>Drawn as its kind already (heading: in this mode, text and state; host: this view): nothing to draw again.</summary>
+            public bool Drawn;
+            public bool Tiled;
+            public string State;
+            public RectTransform Host;
             public readonly List<Image> Lines = new List<Image>();
         }
 
@@ -140,6 +146,9 @@ namespace QuickSearch.UI
         private static Material _shadowMaterial;
         private CardAnchor _anchor;
         private bool _placed;
+
+        /// <summary>This card has had its first rows; until then (the game's views are being made) it stays invisible.</summary>
+        private bool _filled;
         private Vector2 _position;
         private float _scale = 1f;
         private float _alpha;
@@ -473,6 +482,9 @@ namespace QuickSearch.UI
             UnbindIcon(row);
             ResetLayout(row);
             row.Dragged = false;
+            row.Drawn = false;
+            row.Host = null;
+            row.State = null;
             row.Kind = PanelRow.RowKind.Empty;
             row.X = 0f;
             row.Width = 0f;
@@ -489,6 +501,7 @@ namespace QuickSearch.UI
         {
             _anchor = anchor;
             _placed = false;
+            _filled = false;
             _wasInView = false;
             _visibility = 1f;
             foreach (RowView row in _active.Values)
@@ -522,7 +535,7 @@ namespace QuickSearch.UI
             {
                 _alpha = 1f;
             }
-            _group.alpha = _alpha;
+            _group.alpha = 0f;
             _moving = true;
         }
 
@@ -553,6 +566,12 @@ namespace QuickSearch.UI
 
         private void LayOut(List<PanelRow> rows, int selectedIndex, string status, bool searching)
         {
+            if (!_filled)
+            {
+                // The card has its size only now: straight to its place, no slide.
+                _filled = true;
+                _placed = false;
+            }
             _status.text = status;
             _status.color = status == "SEARCHING" ? Searching : status == "SEARCHED" ? Searched : Partly;
             _searching = searching;
@@ -904,7 +923,11 @@ namespace QuickSearch.UI
             if (!_selectionVisible)
             {
                 _selection.gameObject.SetActive(false);
-                _frame.gameObject.SetActive(false);
+                if (!_lootTargetSet)
+                {
+                    // Else the frame is round one of the game's item views, and SetLootTarget's to hide.
+                    _frame.gameObject.SetActive(false);
+                }
                 return;
             }
             RowView row = _order[index];
@@ -1341,14 +1364,28 @@ namespace QuickSearch.UI
             _lootTarget.GetWorldCorners(_corners);
             Vector3 topLeft = _content.InverseTransformPoint(_corners[1]);
             Vector3 bottomRight = _content.InverseTransformPoint(_corners[3]);
-            // The content's pivot is its top middle; the frame is anchored at its top left.
-            _frame.anchoredPosition = new Vector2(topLeft.x + _content.rect.width * 0.5f, topLeft.y);
-            _frame.sizeDelta = new Vector2(bottomRight.x - topLeft.x, topLeft.y - bottomRight.y);
+            // The content's pivot is its top middle; the frame is anchored at its top left. Written only when it
+            // moved: the card floats, so the last digits differ every frame and each write redraws the card.
+            Vector2 at = new Vector2(topLeft.x + _content.rect.width * 0.5f, topLeft.y);
+            Vector2 size = new Vector2(bottomRight.x - topLeft.x, topLeft.y - bottomRight.y);
+            Vector2 oldAt = _frame.anchoredPosition;
+            Vector2 oldSize = _frame.sizeDelta;
+            if (Mathf.Abs(at.x - oldAt.x) > 0.05f || Mathf.Abs(at.y - oldAt.y) > 0.05f)
+            {
+                _frame.anchoredPosition = at;
+            }
+            if (Mathf.Abs(size.x - oldSize.x) > 0.05f || Mathf.Abs(size.y - oldSize.y) > 0.05f)
+            {
+                _frame.sizeDelta = size;
+            }
             if (!_frame.gameObject.activeSelf)
             {
                 _frame.gameObject.SetActive(true);
             }
-            _frame.SetAsLastSibling();
+            if (_frame.GetSiblingIndex() != _content.childCount - 1)
+            {
+                _frame.SetAsLastSibling();
+            }
         }
         /// <summary>Diagnostics: what the card's own click-checker sees at a screen point.</summary>
         public string DescribeClick(Vector2 position)
@@ -1457,9 +1494,34 @@ namespace QuickSearch.UI
             row.Right.fontSize = 10.5f;
         }
 
+        private void PlaceHost(PanelRow model)
+        {
+            // Only the grids show: the view is shifted so they start at the row's corner,
+            // and the row clips everything outside them.
+            model.Host.anchoredPosition = new Vector2(-model.HostOffset.x, model.HostOffset.y) * _hostScale;
+            model.Host.localScale = new Vector3(_hostScale, _hostScale, 1f);
+        }
+
         private void Configure(RowView row, PanelRow model, bool placeInGrid)
         {
             bool revealed = row.Kind == PanelRow.RowKind.Unknown && model.Kind == PanelRow.RowKind.Item;
+            if (row.Drawn && row.Kind == model.Kind)
+            {
+                // Redrawing these is dear: a host's clip mask off and on again re-clips every item in the game's view.
+                if (model.Kind == PanelRow.RowKind.Host && model.Host != null && row.Host == model.Host && model.Host.parent == row.Root.transform)
+                {
+                    PlaceHost(model);
+                    return;
+                }
+                if (model.Kind == PanelRow.RowKind.Heading && row.Tiled == _tileMode && row.State == model.State && row.Left.text == model.Text)
+                {
+                    return;
+                }
+            }
+            row.Drawn = true;
+            row.Tiled = _tileMode;
+            row.State = model.State;
+            row.Host = model.Host;
             ResetLayout(row);
             row.Kind = model.Kind;
             switch (model.Kind)
@@ -1563,10 +1625,7 @@ namespace QuickSearch.UI
                         }
                         model.Host.anchorMin = model.Host.anchorMax = new Vector2(0f, 1f);
                         model.Host.pivot = new Vector2(0f, 1f);
-                        // Only the grids show: the view is shifted so they start at the row's corner,
-                        // and the row clips everything outside them.
-                        model.Host.anchoredPosition = new Vector2(-model.HostOffset.x, model.HostOffset.y) * _hostScale;
-                        model.Host.localScale = new Vector3(_hostScale, _hostScale, 1f);
+                        PlaceHost(model);
                     }
                     Clip(row, true);
                     TakesClicks(row, true);
@@ -2005,14 +2064,14 @@ namespace QuickSearch.UI
                 }
             }
 
-            if (!_moving)
+            if (!_moving || (!_filled && _targetAlpha > 0f))
             {
                 return;
             }
 
             bool still = true;
             _alpha = Approach(_alpha, _targetAlpha, FadeSpeed, dt, ref still);
-            _group.alpha = _alpha * _visibility;
+            _group.alpha = _filled ? _alpha * _visibility : 0f;
             if (_targetAlpha <= 0f && _alpha <= 0.001f)
             {
                 Hide();
@@ -2242,7 +2301,7 @@ namespace QuickSearch.UI
             _visibility = Settings.Transitions.Value
                 ? Mathf.MoveTowards(_visibility, visibility, Time.unscaledDeltaTime * 8f)
                 : visibility;
-            _group.alpha = _alpha * _visibility;
+            _group.alpha = _filled ? _alpha * _visibility : 0f;
         }
 
         // ---- whole pixels --------------------------------------------------------------------

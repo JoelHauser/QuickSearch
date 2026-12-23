@@ -8,7 +8,22 @@ https://github.com/JoelHauser/quicklootr (the repo is "quicklootr", the mod "Qui
 How it works and why: `docs/TECHNICAL.md`. Read it before changing a hook. What changed per
 version: `CHANGELOG.md`.
 
-## State (2026-12-22)
+## State (2026-12-23)
+
+**0.4.17 (performance audit, 2026-12-23): built, 26 tests pass, NOT installed, unrun, unpushed.** Before it (0.4.12 raid log): 90-140 us a
+frame, 2.0-3.2 ms per redraw with four drawers, 5-20 ms on opening. What changed:
+- `VanillaGrid.GridsChanged` searched the whole hosted view (every item view in it) every frame, per container. It now reads the
+  known grids' sizes and searches only every 0.25 s, or while it has no grid / one went away.
+- A redraw (each item found) switched each host row's `RectMask2D` off and on (re-clips every graphic in the view), forced a layout of
+  every container and re-set unchanged headings. `Configure` now skips hosts and headings already drawn; `Measure` forces a layout only
+  after a change. The first redraw no longer always causes a second one.
+- Opening: the game's views are made one a frame (`BuildHosts`), rows drawn the frame after, card invisible until then (`_filled`).
+  Before, all in one frame: 5-10 ms for one container, 20 ms for four drawers. It was only logged when coming back from the
+  inventory; a normal opening ran in the input hook, outside `FrameCost`. Now it all runs in Tick. One view is still the game's own cost.
+- The wheel's outline is written only when it moved. "Slow frame" lines now also split out making and measuring the game's view.
+Check in the next raid: grids whole and not shifted when the 2-second opening ends, after moving items, and when coming back with Tab;
+then compare the "Frame cost" / "Slow frame" lines.
+
 
 **LEAVING OFF: 0.4.16 installed in `H:\SPT4.1.X FIKA` 2026-12-22 (`BepInEx\plugins\QuickSearch.dll`), not yet run in raid.** 0.4.13 to 0.4.16 are all
 unrun on 4.1; the last version run there is 0.4.12. No release yet. The 5.0 version is branch `spt-5.0` (worktree `H:\SPTMods\_spt5\QuickLootr`).
@@ -147,7 +162,7 @@ screen pays) and a few unexplained 2-3.5 ms frames outside the measured parts.
 
 ## Next
 
-1. Joel's first 4.1 raid on 0.4.16: Tab closing a returned card, looting pose after using an item, changing parts of the held weapon, melee out.
+1. Joel's first 4.1 raid on 0.4.17 (0.4.16 is what FIKA holds): the 0.4.17 checks above; Tab closing a returned card, looting pose after using an item, changing parts of the held weapon, melee out.
 2. Then a release (4.1 and 5.0 together), only on Joel's word.
 3. Grid style still blinks on moves (rebuild on remove/add); only matters if Joel keeps using it.
 

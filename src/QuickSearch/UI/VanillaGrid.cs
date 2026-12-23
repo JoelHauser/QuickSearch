@@ -143,38 +143,22 @@ namespace QuickSearch.UI
             {
                 Rect.sizeDelta = new Vector2(LayoutWidth, LayoutHeight);
             }
-            LayoutRebuilder.ForceRebuildLayoutImmediate(Rect);
-
-            float minX = float.MaxValue, minY = float.MaxValue, maxX = float.MinValue, maxY = float.MinValue;
-            var corners = new Vector3[4];
-            // Only what is showing: the view keeps a hidden spare grid template, and before the
-            // search opens the container it shows its 'unsearched' panel instead of the grids.
-            bool anyGrid = false;
-            foreach (GridView grid in _root.GetComponentsInChildren<GridView>(false))
+            bool newGrids = Rescan();
+            if (newGrids || _stale || !_laidOut)
             {
-                anyGrid = true;
+                // Only when something changed: this lays out every item view in the container.
+                LayoutRebuilder.ForceRebuildLayoutImmediate(Rect);
+                _stale = false;
+                _laidOut = true;
             }
-            foreach (RectTransform rect in Shown(anyGrid))
+            if (newGrids)
             {
-                if (rect == null || rect.rect.width < 1f || rect.rect.height < 1f)
-                {
-                    continue;
-                }
-                rect.GetWorldCorners(corners);
-                foreach (Vector3 corner in corners)
-                {
-                    Vector3 local = Rect.InverseTransformPoint(corner);
-                    // Rect's pivot is its top left: x grows right, y grows up (so down is negative).
-                    minX = Mathf.Min(minX, local.x);
-                    maxX = Mathf.Max(maxX, local.x);
-                    minY = Mathf.Min(minY, -local.y);
-                    maxY = Mathf.Max(maxY, -local.y);
-                }
+                _lastSpan = Span(out _);
             }
-            Rect area = minX < maxX && minY < maxY
-                ? new Rect(minX - Margin, minY - Margin, maxX - minX + 2f * Margin, maxY - minY + 2f * Margin)
-                : new Rect(0f, 0f, Mathf.Min(LayoutWidth, Rect.rect.width), Rect.rect.height);
+            bool anyGrid = _watched.Count > 0;
+            Rect area = ReadArea();
             GridArea = area;
+            _checkFrame = Time.frameCount + 1;
 
             if ((!_measureReported || (anyGrid && !_gridReported)) && Diagnostics.Enabled)
             {
@@ -185,34 +169,105 @@ namespace QuickSearch.UI
             return area.size;
         }
 
-        private System.Collections.Generic.IEnumerable<RectTransform> Shown(bool grids)
+        /// <summary>Where the grids (or, before the search opens the container, its 'unsearched' panel) are now; no layout work.</summary>
+        private Rect ReadArea()
         {
-            if (grids)
+            float minX = float.MaxValue, minY = float.MaxValue, maxX = float.MinValue, maxY = float.MinValue;
+            _parts.Clear();
+            if (_watched.Count > 0)
             {
-                foreach (GridView grid in _root.GetComponentsInChildren<GridView>(false))
-                {
-                    yield return grid.transform as RectTransform;
-                }
-                yield break;
+                _parts.AddRange(_watched);
             }
-            foreach (RectTransform child in _root.GetComponentsInChildren<RectTransform>(false))
+            else
             {
-                if (child.name == "Unsearched Panel")
+                foreach (RectTransform child in _root.GetComponentsInChildren<RectTransform>(false))
                 {
-                    yield return child;
+                    if (child.name == "Unsearched Panel")
+                    {
+                        _parts.Add(child);
+                    }
                 }
             }
+            foreach (RectTransform rect in _parts)
+            {
+                if (rect == null || rect.rect.width < 1f || rect.rect.height < 1f)
+                {
+                    continue;
+                }
+                rect.GetWorldCorners(_probe);
+                for (int i = 0; i < 4; i++)
+                {
+                    Vector3 local = Rect.InverseTransformPoint(_probe[i]);
+                    // Rect's pivot is its top left: x grows right, y grows up (so down is negative).
+                    minX = Mathf.Min(minX, local.x);
+                    maxX = Mathf.Max(maxX, local.x);
+                    minY = Mathf.Min(minY, -local.y);
+                    maxY = Mathf.Max(maxY, -local.y);
+                }
+            }
+            return minX < maxX && minY < maxY
+                ? new Rect(minX - Margin, minY - Margin, maxX - minX + 2f * Margin, maxY - minY + 2f * Margin)
+                : new Rect(0f, 0f, Mathf.Min(LayoutWidth, Rect.rect.width), Rect.rect.height);
         }
 
+        /// <summary>How often the view is searched for grids it didn't have before (it is searched every frame until it has one).</summary>
+        private const float ScanInterval = 0.25f;
+
         private readonly System.Collections.Generic.List<RectTransform> _watched = new System.Collections.Generic.List<RectTransform>();
-        private int _watchedCount = -1;
+        private readonly System.Collections.Generic.List<RectTransform> _parts = new System.Collections.Generic.List<RectTransform>();
+        private readonly System.Collections.Generic.List<GridView> _found = new System.Collections.Generic.List<GridView>();
         private readonly Vector3[] _probe = new Vector3[4];
         private Vector2 _lastSpan;
+        private float _nextScan;
+        private int _checkFrame;
+        private bool _laidOut;
+        private bool _stale;
+
+        /// <summary>Finds the grids showing now. True when they are not the ones watched so far.</summary>
+        private bool Rescan()
+        {
+            _nextScan = Time.unscaledTime + ScanInterval;
+            _root.GetComponentsInChildren(false, _found);
+            bool changed = _found.Count != _watched.Count;
+            for (int i = 0; i < _found.Count && !changed; i++)
+            {
+                changed = _watched[i] == null || _watched[i] != _found[i].transform;
+            }
+            if (changed)
+            {
+                _watched.Clear();
+                foreach (GridView grid in _found)
+                {
+                    _watched.Add(grid.transform as RectTransform);
+                }
+            }
+            _found.Clear();
+            return changed;
+        }
+
+        /// <summary>The watched grids' widths and heights added up; <paramref name="lost"/>: one of them is gone or hidden.</summary>
+        private Vector2 Span(out bool lost)
+        {
+            lost = false;
+            float width = 0f, height = 0f;
+            foreach (RectTransform rect in _watched)
+            {
+                if (rect == null || !rect.gameObject.activeInHierarchy)
+                {
+                    lost = true;
+                    continue;
+                }
+                Rect size = rect.rect;
+                width += size.width;
+                height += size.height;
+            }
+            return new Vector2(width, height);
+        }
 
         /// <summary>
-        /// Loot grids grow (stretch) as the game lays them out and fills them; true when the grids'
-        /// span changed since the last measure, so the card lays itself out again. Cheap: a few
-        /// corner reads a frame, no searches unless the number of grids changed.
+        /// Loot grids grow (stretch) as the game lays them out and fills them; true when the grids
+        /// changed since the last measure, so the card lays itself out again. Every frame it only reads the
+        /// known grids' sizes: searching the view walks every item in it.
         /// </summary>
         public bool GridsChanged()
         {
@@ -220,34 +275,31 @@ namespace QuickSearch.UI
             {
                 return false;
             }
-            int count = _root.GetComponentsInChildren<GridView>(false).Length;
-            if (count != _watchedCount)
+            Vector2 span = Span(out bool lost);
+            bool scan = Time.unscaledTime >= _nextScan;
+            if ((lost || scan || _watched.Count == 0) && Rescan())
             {
-                _watchedCount = count;
-                _watched.Clear();
-                foreach (GridView grid in _root.GetComponentsInChildren<GridView>(false))
-                {
-                    _watched.Add(grid.transform as RectTransform);
-                }
+                _lastSpan = Span(out _);
+                _stale = true;
                 return true;
             }
-            float width = 0f, height = 0f;
-            foreach (RectTransform rect in _watched)
-            {
-                if (rect != null)
-                {
-                    width += rect.rect.width;
-                    height += rect.rect.height;
-                }
-            }
-            var span = new Vector2(width, height);
             if ((span - _lastSpan).sqrMagnitude > 1f)
             {
                 _lastSpan = span;
+                _stale = true;
                 return true;
+            }
+            if (scan || Time.frameCount == _checkFrame)
+            {
+                // Same size, other place (the game's own layout pass moved them): only read again.
+                Rect now = ReadArea();
+                Rect was = GridArea;
+                return Mathf.Abs(now.x - was.x) > 1f || Mathf.Abs(now.y - was.y) > 1f
+                       || Mathf.Abs(now.width - was.width) > 1f || Mathf.Abs(now.height - was.height) > 1f;
             }
             return false;
         }
+
         /// <summary>The game's view of an item in this container, if it is showing.</summary>
         public RectTransform FindView(Item item)
         {

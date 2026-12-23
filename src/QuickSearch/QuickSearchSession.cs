@@ -251,7 +251,8 @@ namespace QuickSearch
 
             SetState(State.Searching, "opened " + DescribeTarget());
             _panel.Open(_title, KeyLabels.Hints(FromInventory), _anchor);
-            Refresh();
+            // Drawn from the next Tick on, the game's views one a frame: together they took up to 20 ms.
+            _dirty = true;
         }
 
         /// <summary>Every frame while open. Checks that are cheap; the list is only rebuilt when dirty.</summary>
@@ -734,7 +735,6 @@ namespace QuickSearch
         private void Refresh()
         {
             _dirty = false;
-            _rows.Clear();
 
             bool anyRows = false;
             _style = Settings.Style.Value;
@@ -743,7 +743,11 @@ namespace QuickSearch
             bool gridStyle = _style == CardStyle.Grid || (_style == CardStyle.LootScreen && !lootScreen);
             if (lootScreen)
             {
-                EnsureHosts();
+                if (!BuildHosts())
+                {
+                    _dirty = true;
+                    return;
+                }
                 lootScreen = _hostsUp;
                 gridStyle = gridStyle || !lootScreen;
             }
@@ -751,6 +755,7 @@ namespace QuickSearch
             {
                 CloseHosts();
             }
+            _rows.Clear();
             foreach (ContainerSection section in _display)
             {
                 bool searching = IsSearching(section);
@@ -765,7 +770,10 @@ namespace QuickSearch
                 if (lootScreen && _hosts.TryGetValue(section, out VanillaGrid host) && host.Rect != null)
                 {
                     anyRows = true;
-                    PanelRow hostRow = PanelRow.ForHost(section, host.Rect, host.Measure());
+                    long measuring = FrameCost.Now();
+                    Vector2 hostSize = host.Measure();
+                    FrameCost.Measure += FrameCost.Now() - measuring;
+                    PanelRow hostRow = PanelRow.ForHost(section, host.Rect, hostSize);
                     hostRow.HostOffset = host.GridArea.position;
                     _rows.Add(hostRow);
                 }
@@ -1282,15 +1290,23 @@ namespace QuickSearch
         private bool _hostsUp;
         private bool _hostsFailed;
 
-        private void EnsureHosts()
+        private int _hostsNext;
+
+        /// <summary>Makes the game's view of one container a call (one a frame). True once there is none left to make.</summary>
+        private bool BuildHosts()
         {
             if (_hostsUp || _hostsFailed || _panel == null)
             {
-                return;
+                return true;
             }
-            Try(() => VanillaGrid.ConfigureUi(_player, _inventory, _openedItem), "set up the game's item UI");
-            foreach (ContainerSection section in _display)
+            if (_hostsNext < _display.Count)
             {
+                long started = FrameCost.Now();
+                if (_hostsNext == 0)
+                {
+                    Try(() => VanillaGrid.ConfigureUi(_player, _inventory, _openedItem), "set up the game's item UI");
+                }
+                ContainerSection section = _display[_hostsNext++];
                 var host = new VanillaGrid();
                 bool shown = false;
                 Try(() => shown = host.Show(_panel.HostParent, section.Item, _inventory), "show the loot screen's container view");
@@ -1302,22 +1318,30 @@ namespace QuickSearch
                 {
                     Try(host.Close, "close a loot view");
                 }
+                FrameCost.Views += FrameCost.Now() - started;
+                return false;
             }
+            _hostsNext = 0;
             _hostsUp = _hosts.Count > 0;
             _hostsFailed = !_hostsUp;
             if (_hostsUp)
             {
+                // The cursor can have come up while the views were being made.
                 _panel.SetInteractive(_pointerShown);
+                SetEventSystem(_pointerShown);
             }
+            return true;
         }
 
         private void CloseHosts()
         {
+            _hostsNext = 0;
             if (!_hostsUp && _hosts.Count == 0)
             {
                 return;
             }
             _hostsUp = false;
+            _panel?.SetLootTarget(null);
             foreach (VanillaGrid host in _hosts.Values)
             {
                 Try(host.Close, "close a loot view");
