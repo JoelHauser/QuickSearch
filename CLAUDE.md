@@ -10,8 +10,6 @@ version: `CHANGELOG.md`.
 
 ## SPT 5.0 port (branch spt-5.0, this worktree) -- 2026-12-22
 
-**5.0 only from 2026-12-23 (Joel):** new work happens on this branch only; 4.1 (`main`) stops at 0.4.18, don't mirror to it unless he asks.
-
 **2.0.0, from 4.1's 0.4.7 (main 8e8b17e + the uncommitted 0.4.6/0.4.7 files). Builds against H:\5PT** (Joel: all 5.0
 builds go there; H:\SPT5.X is gone). Built 0 errors against the old SPT5.X interop, SPT IL2CPP analyzer clean, jitcheck
 0 invalid.
