@@ -12,18 +12,18 @@ version: `CHANGELOG.md`.
 
 ### Leaving off here (2026-12-23)
 
-- **"Spawn an airdrop now"** (F12, Debugging, always shown: Joel couldn't find it as an advanced one; `AirdropTest.cs`): GameWorld.InitAirdrop at the nearest drop point.
-  Joel wants to try the card on an airdrop crate, the one container not tested. Installed in H:\5PT 2026-12-23 (4895bbc9): the drop and the card on the crate
-  work (Joel). The card was too small (10 cells in a fixed width): now grows to 48-unit cells (`FitMath.GrownCell`, `GoodCell`), up to `MaxWidth`
-  and the screen's height. That build (b50fc0c1) is confirmed in game by Joel and is what 1.0.0 now ships.
-
-- **1.0.0 is RELEASED for SPT 5.0** (GitHub v1.0.0; Joel chose 1.0). Published 2026-12-23, updated in place the same evening on his word (tag moved from
-  443aca1, zip replaced, 1 download before) with the airdrop option and the bigger card. 5PT holds the same code (b50fc0c1, logs 1.0.1), confirmed in game.
+- **1.0.0 is RELEASED for SPT 5.0** (GitHub v1.0.0; Joel chose 1.0). Published 2026-12-23, updated in place the same evening on his word: tag moved
+  from 443aca1, zip replaced (1 download before; the first zip is in H:\SPTMods\_backups\quicksearch-1.0.0-first-release). All of it confirmed in
+  game by Joel, airdrop crates included. 5PT holds the same code (b50fc0c1, logs 1.0.1). The next version is 1.0.1.
 - GitHub marks it Latest only because it is the repo's one full release. If 4.1 gets one, mark that Latest (as in Joel's other repos).
+- **Airdrop option:** "Spawn an airdrop now" (F12, Debugging; `AirdropTest.cs`) calls GameWorld.InitAirdrop at the drop point nearest the player.
+  Not marked advanced: Joel couldn't find it then. It is a click, so `Settings.Bind` always resets it.
+- **Big containers:** one container's cells grow to `GoodCell` (48 units) through `FitMath.GrownCell`, limited by `MaxWidth` and the screen's height.
+  With the old fixed width an airdrop crate (10 x 12) was drawn at half size.
 - **Forge page:** `MOD-PAGE.md`, laid out like ACCESS GRANTED and CLASSIFIED; clips in `docs/images`, served from this branch. Not known to be
-  posted yet. Joel may send: a 3-cabinet clip (the old one shows the 3 + 1 drawer layout, so it is left out), a full-size screenshot for a
-  square thumbnail, a turning-away clip, a sharper crate clip (these are 426x240). Same file name = the page updates by itself.
-- **4.1** is level in features: 0.4.19 on `main`, not run in game, not released. FIKA holds 0.4.17.
+  posted yet. Joel may send: a full-size screenshot for a square thumbnail, a 3-cabinet clip (the old one shows the 3 + 1 drawer layout, so it is
+  left out), an airdrop or turning-away clip, a sharper crate clip (these are 426x240). Same file name = the page updates by itself.
+- **4.1** is level in features: 0.4.20 on `main`, not run in game, not released. FIKA holds 0.4.17.
 - No frame timings since the performance work: Diagnostic logging was off in every run. "Before" numbers are below.
 - `main`'s README, the repo's front page, still says "0.1.0, untested in game". Offered to Joel, not answered.
 
@@ -233,7 +233,7 @@ screen pays) and a few unexplained 2-3.5 ms frames outside the measured parts.
 ## Next
 
 1. Not confirmed yet: right-click menu on a part in the inspect window, a part dropped onto its empty slot there, two parts changing places.
-2. A release (4.1 and 5.0 together), only on Joel's word.
+2. The Forge listing (see Leaving off here). Any new release only on Joel's word.
 3. Grid style still blinks on moves (rebuild on remove/add); only matters if Joel keeps using it.
 
 ## Build
