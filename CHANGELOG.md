@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1 (unreleased)
+
+- F12, Debugging (advanced): "Spawn an airdrop now", for testing. It calls the game's own airdrop to the drop point nearest you.
+
 ## 1.0.0 (2026-12-23, for SPT 5.0)
 
 First full release. Changes since 0.4.7:

@@ -12,6 +12,9 @@ version: `CHANGELOG.md`.
 
 ### Leaving off here (2026-12-23)
 
+- **1.0.1 (unreleased): "Spawn an airdrop now"** (F12, Debugging, advanced; `AirdropTest.cs`): GameWorld.InitAirdrop at the nearest drop point.
+  Joel wants to try the card on an airdrop crate, the one container not tested. Installed in H:\5PT 2026-12-23 (81f94193), unrun, not pushed.
+
 - **1.0.0 is RELEASED for SPT 5.0** (GitHub v1.0.0, commit 443aca1; Joel chose 1.0). Everything is pushed. It was 2.0.0 while unreleased,
   and 5PT still holds that build (fb3a584c, logs 2.0.0): same code, confirmed in game by Joel, nothing in the log.
 - GitHub marks it Latest only because it is the repo's one full release. If 4.1 gets one, mark that Latest (as in Joel's other repos).
