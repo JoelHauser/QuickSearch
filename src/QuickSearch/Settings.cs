@@ -203,7 +203,7 @@ namespace QuickSearch
                 "Log detected mod versions and which integrations are active, once at startup.", order--, null, advanced: true));
             SpawnAirdrop = config.Bind(Debugging, "Spawn an airdrop now", false, Describe(
                 "For testing, in a raid: tick it to call the game's own airdrop plane to the drop point nearest you. "
-                + "It unticks itself, and a message says where the crate will land.", order--, null, advanced: true));
+                + "It unticks itself, and a message says where the crate will land.", order--));
             // A click, not a setting: never carried over from the last run.
             SpawnAirdrop.Value = false;
         }
