@@ -14,7 +14,7 @@ version: `CHANGELOG.md`.
 builds go there; H:\SPT5.X is gone). Built 0 errors against the old SPT5.X interop, SPT IL2CPP analyzer clean, jitcheck
 0 invalid.
 
-**As 4.1's 0.4.19 (2026-12-23, Joel's raid feedback).** Built, 38 tests, NOT installed, unrun, unpushed.
+**As 4.1's 0.4.19 (2026-12-23, Joel's raid feedback).** Built, 38 tests, installed in H:\5PT 2026-12-23 (fb3a584c), unrun, unpushed.
 - Tiny loot with 3 cabinets: the game's "Unsearched Panel" is always 400x125, so 12 of them hit `MaxWidth` and all was shrunk.
   `VanillaGrid.SizeUnsearched` makes it its grid's size (63n+1), label scaled to fit. Tiles are at least 3 cells wide (heading).
 - Cursor to wheel: `WheelTurn` (unit tested) says who has the selection while the cursor is up. `SelectUnderCursor` looks up the item
