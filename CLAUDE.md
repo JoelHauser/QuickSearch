@@ -10,7 +10,11 @@ version: `CHANGELOG.md`.
 
 ## State (2026-12-23)
 
-**0.4.19 (2026-12-23, Joel's raid feedback).** Built, 38 tests, NOT installed, unrun, unpushed.
+**SPT 5.0 is out as 1.0.0** (GitHub v1.0.0, branch `spt-5.0`, worktree H:\SPTMods\_spt5\QuickLootr; its CLAUDE.md has where we left off). This branch
+is 4.1, level with it in features. Next here: install 0.4.19 in FIKA on Joel's word, run it, then a 4.1 release if they want one. The README
+(the repo front page) still says "0.1.0, untested in game".
+
+**0.4.19 (2026-12-23, Joel's raid feedback).** Built, 38 tests, NOT installed, unrun here; the same code is confirmed in game on 5.0.
 - Tiny loot with 3 cabinets: the game's "Unsearched Panel" is always 400x125, so 12 of them hit `MaxWidth` and all was shrunk.
   `VanillaGrid.SizeUnsearched` makes it its grid's size (63n+1), label scaled to fit. Tiles are at least 3 cells wide (heading).
 - Cursor to wheel: `WheelTurn` (unit tested) says who has the selection while the cursor is up. `SelectUnderCursor` looks up the item
@@ -19,11 +23,11 @@ version: `CHANGELOG.md`.
   the game showed the cursor as long as the card was open. Now `Ignore`. `GoAway` closes item windows (each also shows the cursor).
 Check in raid: 3 cabinets; mouse then wheel then mouse; turn away and back with the cursor up; the cursor with Tab and with a menu open.
 
-**0.4.18 (2026-12-23, Joel's request): one row per cabinet.** Built, 30 tests, NOT installed, unrun, unpushed. `ContainerSection.Line` =
+**0.4.18 (2026-12-23, Joel's request): one row per cabinet.** Built, 30 tests, NOT installed, unrun here; confirmed on 5.0. `ContainerSection.Line` =
 cabinet index (jackets -1: they still wrap); `UI/TileMath.cs` places the tiles (unit tested), rows share a left edge; the card widens
 (`_width`, up to `MaxWidth` 560, then tiles shrink). More than one cabinet: a `Caption` row "CABINET n" over each, drawers just "DRAWER n".
 
-**0.4.17 (performance audit, 2026-12-23): built, 26 tests pass, installed in FIKA 2026-12-23 (95b164e6), unrun, unpushed.** Before it (0.4.12 raid log): 90-140 us a
+**0.4.17 (performance audit, 2026-12-23): built, 26 tests pass, installed in FIKA 2026-12-23 (95b164e6), the card not used there yet.** Before it (0.4.12 raid log): 90-140 us a
 frame, 2.0-3.2 ms per redraw with four drawers, 5-20 ms on opening. What changed:
 - `VanillaGrid.GridsChanged` searched the whole hosted view (every item view in it) every frame, per container. It now reads the
   known grids' sizes and searches only every 0.25 s, or while it has no grid / one went away.
