@@ -85,7 +85,7 @@ Both are optional. Fika hasn't been tested.
 ### Good to know
 
 - **Is it faster or easier than normal looting?** Searching takes exactly as long and gives the same skill experience. You just skip the inventory screen.
-- **What does it work on?** Loot containers. Players and Scavs killed in the raid, and loose loot, work as they always did.
+- **What does it work on?** Loot containers, airdrop crates included. Players and Scavs killed in the raid, and loose loot, work as they always did.
 - **What if there's no room?** You get the game's own warning and the item stays where it is.
 
 ### Uninstall

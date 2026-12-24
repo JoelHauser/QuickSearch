@@ -12,13 +12,13 @@ version: `CHANGELOG.md`.
 
 ### Leaving off here (2026-12-23)
 
-- **1.0.1 (unreleased): "Spawn an airdrop now"** (F12, Debugging, always shown: Joel couldn't find it as an advanced one; `AirdropTest.cs`): GameWorld.InitAirdrop at the nearest drop point.
+- **"Spawn an airdrop now"** (F12, Debugging, always shown: Joel couldn't find it as an advanced one; `AirdropTest.cs`): GameWorld.InitAirdrop at the nearest drop point.
   Joel wants to try the card on an airdrop crate, the one container not tested. Installed in H:\5PT 2026-12-23 (4895bbc9): the drop and the card on the crate
   work (Joel). The card was too small (10 cells in a fixed width): now grows to 48-unit cells (`FitMath.GrownCell`, `GoodCell`), up to `MaxWidth`
-  and the screen's height. That build (b50fc0c1) is installed in H:\5PT, unrun, not pushed.
+  and the screen's height. That build (b50fc0c1) is confirmed in game by Joel and is what 1.0.0 now ships.
 
-- **1.0.0 is RELEASED for SPT 5.0** (GitHub v1.0.0, commit 443aca1; Joel chose 1.0). Everything is pushed. It was 2.0.0 while unreleased,
-  and 5PT still holds that build (fb3a584c, logs 2.0.0): same code, confirmed in game by Joel, nothing in the log.
+- **1.0.0 is RELEASED for SPT 5.0** (GitHub v1.0.0; Joel chose 1.0). Published 2026-12-23, updated in place the same evening on his word (tag moved from
+  443aca1, zip replaced, 1 download before) with the airdrop option and the bigger card. 5PT holds the same code (b50fc0c1, logs 1.0.1), confirmed in game.
 - GitHub marks it Latest only because it is the repo's one full release. If 4.1 gets one, mark that Latest (as in Joel's other repos).
 - **Forge page:** `MOD-PAGE.md`, laid out like ACCESS GRANTED and CLASSIFIED; clips in `docs/images`, served from this branch. Not known to be
   posted yet. Joel may send: a 3-cabinet clip (the old one shows the 3 + 1 drawer layout, so it is left out), a full-size screenshot for a

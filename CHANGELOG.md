@@ -1,14 +1,11 @@
 # Changelog
 
-## 1.0.1 (unreleased)
-
-- Big containers, such as airdrop crates, get a bigger card: their items were drawn at about half the usual size.
-- F12, Debugging: "Spawn an airdrop now", for testing. It calls the game's own airdrop to the drop point nearest you.
-
 ## 1.0.0 (2026-12-23, for SPT 5.0)
 
 First full release. Changes since 0.4.7:
 
+- Big containers, such as airdrop crates, get a bigger card: their items were drawn at about half the usual size.
+- F12, Debugging: "Spawn an airdrop now", for testing. It calls the game's own airdrop to the drop point nearest you.
 - Unsearched drawers are as big as their grid, so nothing on the card shrinks with a stack of cabinets, or changes size when a drawer is searched.
 - Mouse and scroll wheel work together: with the cursor up, the wheel carries on from the item under it with its outline showing, and moving the mouse hands back to the cursor. Taking with interact takes what the cursor is on.
 - The cursor goes away when you turn from the container and comes back when you turn to it. Menus and item windows opened from the card close when you turn away.
