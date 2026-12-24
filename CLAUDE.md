@@ -10,6 +10,15 @@ version: `CHANGELOG.md`.
 
 ## State (2026-12-23)
 
+**0.4.19 (2026-12-23, Joel's raid feedback).** Built, 38 tests, NOT installed, unrun, unpushed.
+- Tiny loot with 3 cabinets: the game's "Unsearched Panel" is always 400x125, so 12 of them hit `MaxWidth` and all was shrunk.
+  `VanillaGrid.SizeUnsearched` makes it its grid's size (63n+1), label scaled to fit. Tiles are at least 3 cells wide (heading).
+- Cursor to wheel: `WheelTurn` (unit tested) says who has the selection while the cursor is up. `SelectUnderCursor` looks up the item
+  under the mouse only on a notch, a take or when the cursor goes, never per frame. A missing outline target is retried every 0.1 s.
+- Cursor stayed on when turned away: `ConfigureUi` passed `ECursorResult.ShowCursor`, and ItemUiContext is always in the input tree, so
+  the game showed the cursor as long as the card was open. Now `Ignore`. `GoAway` closes item windows (each also shows the cursor).
+Check in raid: 3 cabinets; mouse then wheel then mouse; turn away and back with the cursor up; the cursor with Tab and with a menu open.
+
 **0.4.18 (2026-12-23, Joel's request): one row per cabinet.** Built, 30 tests, NOT installed, unrun, unpushed. `ContainerSection.Line` =
 cabinet index (jackets -1: they still wrap); `UI/TileMath.cs` places the tiles (unit tested), rows share a left edge; the card widens
 (`_width`, up to `MaxWidth` 560, then tiles shrink). More than one cabinet: a `Caption` row "CABINET n" over each, drawers just "DRAWER n".

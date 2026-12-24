@@ -29,6 +29,9 @@ namespace QuickSearch.UI
         private ItemContext _rootContext;
         private ItemContext _childContext;
         private ItemContext _selectableContext;
+        private SearchableItem _item;
+        private RectTransform _unsearched;
+        private bool _unsearchedLooked;
 
         public RectTransform Rect { get; private set; }
 
@@ -66,7 +69,8 @@ namespace QuickSearch.UI
         /// <summary>
         /// The game's item UI set up for this player and this container, as the inventory screen does
         /// when it opens on a loot container (InventoryScreenController.ShowAction): the container is
-        /// the right-hand side, so quick moves go between it and the player's gear.
+        /// the right-hand side, so quick moves go between it and the player's gear. Unlike there it doesn't ask for the
+        /// cursor: that would show it all the time the card is open, also turned away. The card brings it up itself.
         /// </summary>
         public static void ConfigureUi(Player player, InventoryController inventory, CompoundItem container)
         {
@@ -85,7 +89,7 @@ namespace QuickSearch.UI
                 // No session object (offline edge case): the UI still works for moves and menus.
             }
             ui.Configure(inventory, player.Profile, session, session?.InsuranceCompany, null, player.HealthController,
-                new[] { container }, EItemUiContextType.InventoryScreen, ECursorResult.ShowCursor, null, inventory.Inventory.Equipment);
+                new[] { container }, EItemUiContextType.InventoryScreen, ECursorResult.Ignore, null, inventory.Inventory.Equipment);
         }
 
         public bool Show(Transform parent, SearchableItem item, InventoryController inventory)
@@ -97,6 +101,7 @@ namespace QuickSearch.UI
             }
             _root = UnityEngine.Object.Instantiate(template.gameObject, parent, false);
             _root.name = "QuickSearch loot view";
+            _item = item;
             _root.SetActive(true);
             _view = _root.GetComponent<SearchableItemView>();
             Rect = (RectTransform)_root.transform;
@@ -144,6 +149,10 @@ namespace QuickSearch.UI
                 Rect.sizeDelta = new Vector2(LayoutWidth, LayoutHeight);
             }
             bool newGrids = Rescan();
+            if (_watched.Count == 0)
+            {
+                SizeUnsearched();
+            }
             if (newGrids || _stale || !_laidOut)
             {
                 // Only when something changed: this lays out every item view in the container.
@@ -167,6 +176,73 @@ namespace QuickSearch.UI
                 Diagnostics.Debug("Loot view laid out at " + Rect.rect.size + "; grids at " + area + ". Parts: " + Dump(Rect, 0));
             }
             return area.size;
+        }
+
+        /// <summary>
+        /// The game's 'unsearched' panel is always 400x125, whatever is in the container: twelve of them made a stack of
+        /// cabinets too wide, and everything on the card was shrunk. Here it is as big as the grids that will take its
+        /// place, so nothing changes size when a drawer is searched.
+        /// </summary>
+        private void SizeUnsearched()
+        {
+            if (!_unsearchedLooked)
+            {
+                _unsearchedLooked = true;
+                foreach (RectTransform child in _root.GetComponentsInChildren<RectTransform>(true))
+                {
+                    if (child.name == "Unsearched Panel")
+                    {
+                        _unsearched = child;
+                        break;
+                    }
+                }
+            }
+            if (_unsearched == null || _item == null || _item.Grids == null)
+            {
+                return;
+            }
+            float width = 0f, height = 0f;
+            foreach (var grid in _item.Grids)
+            {
+                if (grid != null)
+                {
+                    width = Mathf.Max(width, FitMath.GridSize(grid.GridWidth));
+                    height += FitMath.GridSize(grid.GridHeight);
+                }
+            }
+            if (width < 1f || height < 1f)
+            {
+                return;
+            }
+            LayoutElement element = _unsearched.GetComponent<LayoutElement>();
+            if (element != null)
+            {
+                element.ignoreLayout = true;
+            }
+            _unsearched.anchorMin = _unsearched.anchorMax = _unsearched.pivot = new Vector2(0f, 1f);
+            _unsearched.anchoredPosition = Vector2.zero;
+            _unsearched.sizeDelta = new Vector2(width, height);
+
+            TMPro.TMP_Text text = _unsearched.GetComponentInChildren<TMPro.TMP_Text>(true);
+            if (text == null)
+            {
+                return;
+            }
+            // The label is the text itself or a holder with the text and the opening spinner in it.
+            Transform label = text.transform;
+            while (label.parent != null && label.parent != _unsearched)
+            {
+                label = label.parent;
+            }
+            float scale = FitMath.LabelScale(width, text.preferredWidth);
+            label.localScale = new Vector3(scale, scale, 1f);
+            RectTransform spinner = label.Find("Loader") as RectTransform;
+            if (spinner != null && scale < 1f)
+            {
+                // It sits right of the word, past the edge of a panel this narrow: under it instead.
+                spinner.anchorMin = spinner.anchorMax = new Vector2(0.5f, 0f);
+                spinner.anchoredPosition = new Vector2(0f, -12f);
+            }
         }
 
         /// <summary>Where the grids (or, before the search opens the container, its 'unsearched' panel) are now; no layout work.</summary>
@@ -312,6 +388,25 @@ namespace QuickSearch.UI
                 if (view.Item == item)
                 {
                     return view.transform as RectTransform;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>The item whose view is under a screen point; null over none, or over something not found yet.</summary>
+        public Item ItemAt(Vector2 screen, Camera camera, System.Collections.Generic.List<Item> known)
+        {
+            if (_root == null)
+            {
+                return null;
+            }
+            foreach (GridItemView view in _root.GetComponentsInChildren<GridItemView>(false))
+            {
+                RectTransform rect = view.transform as RectTransform;
+                if (view.Item != null && rect != null && RectTransformUtility.RectangleContainsScreenPoint(rect, screen, camera)
+                    && known.Contains(view.Item))
+                {
+                    return view.Item;
                 }
             }
             return null;

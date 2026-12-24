@@ -136,6 +136,9 @@ namespace QuickSearch
 
         private bool _pointerShown;
 
+        /// <summary>With the cursor up: whether the wheel or the cursor has the selection now.</summary>
+        private readonly WheelTurn _wheel = new WheelTurn();
+
         /// <summary>Toggle mode: the pointer key was pressed to bring the cursor up (kept while turned away).</summary>
         private bool _pointerToggled;
 
@@ -329,7 +332,7 @@ namespace QuickSearch
                 Refresh();
             }
 
-            if (_hostsUp && _panel != null && _panel.LootTargetLost)
+            if (_hostsUp && _panel != null && (_panel.LootTargetLost || (_lootMissing && Time.unscaledTime >= _lootRetryAt)))
             {
                 UpdateLootTarget();
             }
@@ -952,7 +955,7 @@ namespace QuickSearch
                 _keys.Add(row.Item);
             }
             _selectedIndex = SelectionMath.Resolve(_selectable, _keys, _selected, _selectedIndex);
-            if (_pointerShown && _selected == null)
+            if (_pointerShown && !_wheel.Active && _selected == null)
             {
                 // The pointer is up over no item: leave nothing highlighted (it picks what it is over).
                 _selectedIndex = -1;
@@ -967,8 +970,23 @@ namespace QuickSearch
                 MoveLootSelection(direction);
                 return;
             }
-            if (!IsInteractive || _selectedIndex < 0 || !CardInView)
+            if (!IsInteractive || !CardInView)
             {
+                return;
+            }
+            if (_pointerShown)
+            {
+                Vector3 mouse = Input.mousePosition;
+                _wheel.Take(mouse.x, mouse.y);
+            }
+            if (_selectedIndex < 0)
+            {
+                // The cursor was over no item: the first notch shows the selection again, near where it was.
+                int shown = SelectionMath.Resolve(_selectable, _keys, _nothing, _lastIndex);
+                if (shown >= 0)
+                {
+                    SelectRow(shown);
+                }
                 return;
             }
             int index = SelectionMath.Move(_selectable, _selectedIndex, direction, Settings.WrapSelection.Value);
@@ -976,13 +994,22 @@ namespace QuickSearch
             {
                 return;
             }
-            _selectedIndex = index;
-            _selected = _rows[index].Item;
-            _panel?.SetSelection(index);
+            SelectRow(index);
             if (Settings.SelectionSound.Value)
             {
                 Try(() => Singleton<GUISounds>.Instance.PlayUISound(EUISoundType.MenuDropdownSelect), "play the selection sound");
             }
+        }
+
+        private static readonly object _nothing = new object();
+        private int _lastIndex;
+
+        private void SelectRow(int index)
+        {
+            _selectedIndex = _lastIndex = index;
+            _selected = _rows[index].Item;
+            _panel?.HideTooltip();
+            _panel?.SetSelection(index);
         }
 
         private bool HasAnyItems() => NextKnownItem() != null;
@@ -1172,6 +1199,16 @@ namespace QuickSearch
                 // Turned away from the container: nothing is taken that the player cannot see.
                 return;
             }
+            if (_hostsUp && _pointerShown && !_wheel.Active)
+            {
+                // The cursor has the selection: take what it is on. On nothing, the wheel's item, and show which that is.
+                if (!SelectUnderCursor())
+                {
+                    Vector3 mouse = Input.mousePosition;
+                    _wheel.Take(mouse.x, mouse.y);
+                    UpdateLootTarget();
+                }
+            }
             Item item = _hostsUp ? (_lootSelected != null && IsShownAndKnown(_lootSelected) ? _lootSelected : NextKnownItem()) : _selected;
             if (item == null || !IsShownAndKnown(item))
             {
@@ -1199,15 +1236,22 @@ namespace QuickSearch
             }
             else
             {
-                if (PointerKeys.Pressed() && IsInteractive && CardInView)
+                if (PointerKeys.Pressed() && IsInteractive && !_away && CardInView)
                 {
                     _pointerToggled = !_pointerToggled;
                 }
                 cursorWanted = _pointerToggled;
             }
-            bool active = IsInteractive && CardInView && cursorWanted;
+            // Turned away it goes by itself, and is back when the player is.
+            bool active = IsInteractive && !_away && CardInView && cursorWanted;
             if (active != _pointerShown)
             {
+                if (!active && _hostsUp && !_wheel.Active && CardInView && !_away)
+                {
+                    // Put away by the player: the outline comes up on what the cursor was on.
+                    SelectUnderCursor();
+                }
+                _wheel.Release();
                 _pointerShown = active;
                 _panel?.ShowPointer(active);
                 if (active)
@@ -1239,6 +1283,12 @@ namespace QuickSearch
                 return;
             }
             _cardUsedAt = Time.unscaledTime;
+            Vector3 at = Input.mousePosition;
+            if (_wheel.Mouse(at.x, at.y, Input.GetMouseButton(0) || Input.GetMouseButton(1)) && _hostsUp)
+            {
+                // The mouse moved: the game's own highlight under the cursor takes over from the outline.
+                UpdateLootTarget();
+            }
             if (_hostsUp)
             {
                 // Loot screen style: only TAKE ALL is the card's own; everything else is the game's.
@@ -1267,12 +1317,13 @@ namespace QuickSearch
             int hit = _panel.PointerTarget(out bool onTakeAll);
             bool onItem = hit >= 0 && hit < _selectable.Count && _selectable[hit];
             int wanted = onItem ? hit : -1;
-            if (wanted != _selectedIndex)
+            if (wanted != _selectedIndex && !_wheel.Active)
             {
                 // With the pointer, the highlight is simply what is under it: it jumps there at once
                 // and goes when the pointer leaves the items (so a taken item's place doesn't
                 // hand the highlight to some other item across the grid).
                 _selectedIndex = wanted;
+                _lastIndex = wanted >= 0 ? wanted : _lastIndex;
                 _selected = onItem ? _rows[hit].Item : null;
                 _panel.SetSelection(wanted, instant: true);
                 if (onItem && Settings.HoverTooltips.Value)
@@ -1419,6 +1470,19 @@ namespace QuickSearch
             {
                 return;
             }
+            if (_pointerShown && !_wheel.Active)
+            {
+                // From the cursor to the wheel: on from the item under the cursor. Over none, the first notch only
+                // shows where the wheel is.
+                bool onItem = SelectUnderCursor();
+                Vector3 mouse = Input.mousePosition;
+                _wheel.Take(mouse.x, mouse.y);
+                UpdateLootTarget();
+                if (!onItem && _lootSelected != null)
+                {
+                    return;
+                }
+            }
             int index = _lootSelected != null ? _lootOrder.IndexOf(_lootSelected) : -1;
             int next = index < 0 ? 0 : index + direction;
             if (next < 0 || next >= _lootOrder.Count)
@@ -1438,7 +1502,31 @@ namespace QuickSearch
             }
         }
 
-        /// <summary>Points the card's outline at the game's view of the selected item (hidden while the cursor is up).</summary>
+        /// <summary>Selects the found item under the cursor. False when there is none.</summary>
+        private bool SelectUnderCursor()
+        {
+            if (_panel == null || QuickSearchController.GameWindowOpen())
+            {
+                return false;
+            }
+            foreach (VanillaGrid host in _hosts.Values)
+            {
+                Item item = host.ItemAt(Input.mousePosition, _panel.UiCamera, _lootOrder);
+                if (item != null)
+                {
+                    _lootSelected = item;
+                    _lootIndex = _lootOrder.IndexOf(item);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>The selected item's view wasn't there (the game was redrawing it): looked for again shortly.</summary>
+        private bool _lootMissing;
+        private float _lootRetryAt;
+
+        /// <summary>Points the card's outline at the game's view of the selected item (hidden while the cursor has the selection).</summary>
         private void UpdateLootTarget()
         {
             if (_panel == null)
@@ -1446,7 +1534,8 @@ namespace QuickSearch
                 return;
             }
             RectTransform target = null;
-            if (!_pointerShown && _lootSelected != null)
+            bool wanted = (!_pointerShown || _wheel.Active) && _lootSelected != null;
+            if (wanted)
             {
                 foreach (VanillaGrid host in _hosts.Values)
                 {
@@ -1457,6 +1546,8 @@ namespace QuickSearch
                     }
                 }
             }
+            _lootMissing = wanted && target == null;
+            _lootRetryAt = Time.unscaledTime + 0.1f;
             _panel.SetLootTarget(target);
         }
 
@@ -2017,6 +2108,8 @@ namespace QuickSearch
                     Try(() => _searcher.StopSearching(section.Item.Id), "pause a search");
                 }
             }
+            // An open menu or inspect window would keep the cursor on screen.
+            Try(QuickSearchController.CloseGameWindows, "close the item windows");
             Try(RestoreHands, "bring the hands up");
             if (Diagnostics.States)
             {

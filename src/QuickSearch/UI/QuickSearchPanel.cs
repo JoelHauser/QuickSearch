@@ -899,7 +899,8 @@ namespace QuickSearch.UI
                         grids++;
                     }
                 }
-                _tileW.Add(Mathf.Max(w, 3f * _cell));
+                // Never narrower than three cells: a two-cell drawer's heading was cut to "DRAW...".
+                _tileW.Add(Mathf.Max(w, 3f * (_cell > 0f ? _cell : GameCell * _hostScale)));
                 _tileH.Add(h);
                 _tileLine.Add(rows[i].Line);
                 _tileX.Add(0f);
@@ -1346,6 +1347,11 @@ namespace QuickSearch.UI
         {
             _lootTarget = target;
             _lootTargetSet = target != null;
+            if (_frame == null)
+            {
+                // The game is closing and took the card's parts first.
+                return;
+            }
             if (!_lootTargetSet)
             {
                 _frame.gameObject.SetActive(false);
@@ -1354,7 +1360,10 @@ namespace QuickSearch.UI
         }
 
         /// <summary>The selected item's view went away (the game redrew it): the session finds the new one.</summary>
-        public bool LootTargetLost => _lootTargetSet && _lootTarget == null;
+        public bool LootTargetLost => _lootTargetSet && (_lootTarget == null || !_lootTarget.gameObject.activeInHierarchy);
+
+        /// <summary>The camera the card is drawn with; null when it is drawn straight to the screen.</summary>
+        public Camera UiCamera => _rootCanvas != null && _rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? _rootCanvas.worldCamera : null;
 
         private void PlaceLootFrame()
         {
