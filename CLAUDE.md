@@ -10,7 +10,7 @@ version: `CHANGELOG.md`.
 
 ## State (2026-12-23)
 
-**0.4.20: "Spawn an airdrop now"** (F12, Debugging, advanced; `AirdropTest.cs`), as in 5.0's 1.0.1. Built, 38 tests, NOT installed, unrun, not pushed.
+**0.4.20: "Spawn an airdrop now"** (F12, Debugging, always shown: Joel couldn't find it as an advanced one; `AirdropTest.cs`), as in 5.0's 1.0.1. Built, 38 tests, NOT installed, unrun, not pushed.
 
 **SPT 5.0 is out as 1.0.0** (GitHub v1.0.0, branch `spt-5.0`, worktree H:\SPTMods\_spt5\QuickLootr; its CLAUDE.md has where we left off). This branch
 is 4.1, level with it in features. Next here: install 0.4.19 in FIKA on Joel's word, run it, then a 4.1 release if they want one. The README
