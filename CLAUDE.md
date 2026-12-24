@@ -10,12 +10,12 @@ version: `CHANGELOG.md`.
 
 ## State (2026-12-23)
 
-**0.4.20: "Spawn an airdrop now"** (F12, Debugging, always shown: Joel couldn't find it as an advanced one; `AirdropTest.cs`), as in 5.0's 1.0.1. Big containers get a bigger card
-(`FitMath.GrownCell`). Built, 43 tests, NOT installed, unrun, not pushed.
-
 **SPT 5.0 is out as 1.0.0** (GitHub v1.0.0, branch `spt-5.0`, worktree H:\SPTMods\_spt5\QuickLootr; its CLAUDE.md has where we left off). This branch
-is 4.1, level with it in features. Next here: install 0.4.19 in FIKA on Joel's word, run it, then a 4.1 release if they want one. The README
-(the repo front page) still says "0.1.0, untested in game".
+is 4.1, level with it in features at 0.4.20. The README (the repo front page) still says "0.1.0, untested in game".
+
+**0.4.20 (2026-12-23), as in 5.0's 1.0.0.** Built, 43 tests, NOT installed, unrun here; the same code is confirmed in game on 5.0.
+- "Spawn an airdrop now" (F12, Debugging; `AirdropTest.cs`): GameWorld.InitAirdrop at the drop point nearest the player.
+- One container's cells grow to `GoodCell` (48 units) through `FitMath.GrownCell`: an airdrop crate was drawn at half size.
 
 **0.4.19 (2026-12-23, Joel's raid feedback).** Built, 38 tests, NOT installed, unrun here; the same code is confirmed in game on 5.0.
 - Tiny loot with 3 cabinets: the game's "Unsearched Panel" is always 400x125, so 12 of them hit `MaxWidth` and all was shrunk.
@@ -182,8 +182,9 @@ screen pays) and a few unexplained 2-3.5 ms frames outside the measured parts.
 
 ## Next
 
-1. Joel's first 4.1 raid on 0.4.17 (installed in FIKA): the 0.4.17 checks above; Tab closing a returned card, looting pose after using an item, changing parts of the held weapon, melee out.
-2. Then a release (4.1 and 5.0 together), only on Joel's word.
+1. Install 0.4.20 in FIKA on Joel's word (it holds 0.4.17), then his first 4.1 raid with it: the checks above; Tab closing a returned card, looting
+   pose after using an item, changing parts of the held weapon, melee out.
+2. Then a 4.1 release, only on Joel's word, marked Latest.
 3. Grid style still blinks on moves (rebuild on remove/add); only matters if Joel keeps using it.
 
 ## Build
