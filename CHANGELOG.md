@@ -2,6 +2,7 @@
 
 ## 0.4.20 (unreleased)
 
+- Big containers, such as airdrop crates, get a bigger card: their items were drawn at about half the usual size.
 - F12, Debugging: "Spawn an airdrop now", for testing. It calls the game's own airdrop to the drop point nearest you.
 
 ## 0.4.19 (unreleased)
