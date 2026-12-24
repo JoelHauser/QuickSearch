@@ -1,6 +1,8 @@
 # Changelog
 
-## 2.0.0 (unreleased; same features as 0.4.19)
+## 1.0.0 (2026-12-23, for SPT 5.0)
+
+First full release. Changes since 0.4.7:
 
 - Unsearched drawers are as big as their grid, so nothing on the card shrinks with a stack of cabinets, or changes size when a drawer is searched.
 - Mouse and scroll wheel work together: with the cursor up, the wheel carries on from the item under it with its outline showing, and moving the mouse hands back to the cursor. Taking with interact takes what the cursor is on.

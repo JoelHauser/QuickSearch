@@ -2,11 +2,11 @@
 
 **Loot the world, not the inventory screen.**
 
-Hold the interact key on a loot container and search it right where you stand. Items appear on a see-through loot card that hangs beside the container, as your search finds them. Scroll to the one you want and press interact to take it. Press Tab whenever you want the full inventory, and you land in the same container with your search still running.
+Hold the interact key on a loot container and search it right where you stand. Items appear on a see-through loot card that hangs beside the container, as your search finds them. Scroll to the one you want and press interact to take it, or press Alt and use the mouse. Press Tab whenever you want the full inventory, and you land in the same container with your search still running.
 
 Quick Search changes how you loot. It doesn't change what you find or how fast you find it.
 
-> **Status: 0.1.0, untested in game.** It compiles against SPT 4.1.6 (EFT 0.16.9.40743), and its logic is unit-tested, but nobody has run it in a raid yet. See [docs/TESTING.md](docs/TESTING.md).
+> **For SPT 5.0.** This branch is the SPT 5.0 version.
 
 ## The loot card
 
@@ -21,9 +21,10 @@ The card has no frame and only a faint tint, and the F12 slider takes that all t
 | Input | What it does |
 |---|---|
 | **Tap** interact on a container | Opens the normal loot screen, as before. |
-| **Hold** interact on a container (350 ms) | Opens Quick Search. |
+| **Hold** interact on a container (150 ms) | Opens Quick Search. |
 | **Mouse wheel** | Selects the previous or next item that has been found. |
-| **Interact**, while Quick Search is open | Takes the selected item into your inventory. |
+| **Interact**, while Quick Search is open | Takes the selected item into your inventory. Hold it to take everything found so far. |
+| **Left Alt** | Brings up the mouse cursor on the card; press again to look around. Drag, right-click and Ctrl+click work as on the loot screen. |
 | **Inventory key** (Tab) | Switches to the full loot screen for the same container. Items already found and the running search carry over. |
 | **Escape** | Closes Quick Search. |
 | Step out of reach, jump, switch weapons, die, open another screen | Closes Quick Search cleanly. Reach is the game's own: the same distance you need to open a container (1 m from your eyes to the container). |
@@ -41,13 +42,13 @@ Doors, switches, exits, quest objects, loose loot and bodies aren't affected. Ho
 
 ## Install
 
-Unzip over your SPT folder. That puts `QuickSearch.dll` in `BepInEx/plugins`. The mod is client-only and changes nothing on the server.
+Unzip over your SPT 5.0 folder. That puts `QuickSearch.dll` in `BepInEx/plugins/QuickSearch`. The mod is client-only and changes nothing on the server.
 
 ## Settings (F12)
 
 - **General:** turn Quick Search on or off, set the hold time, and choose whether to continue interrupted searches.
-- **Interface:** card placement (beside the container, or fixed beside the centre of the screen), background opacity (down to fully clear), scale, number of visible rows, icons, stack sizes, item sizes, control hints, and smooth transitions.
-- **Interaction:** close empty containers automatically, close when looking away, wrap the selection, invert the scroll direction, and an optional selection tick.
+- **Interface:** card style (the game's own loot grid, a simple grid, or a list), card placement (beside the container, or fixed beside the centre of the screen), background opacity (down to fully clear), scale, number of visible rows, icons, stack sizes, item sizes, control hints, and smooth transitions.
+- **Interaction:** the take-all hold time, the mouse pointer key, item tooltips, close empty containers automatically, close when looking away, wrap the selection, invert the scroll direction, and an optional selection tick.
 - **Compatibility:** what Quick Search detected at startup, plus switches for the Cabinet Looter and Jacket Looter groups.
 - **Debugging** (advanced): diagnostic logging.
 
@@ -61,7 +62,6 @@ These three are optional. Quick Search runs normally without them. See [docs/COM
 
 ## Known limitations
 
-- Untested in game (0.1.0).
 - Only static loot containers for now: no bodies and no car trunks.
 - Fika is detected but not supported or tested.
 - The **Wheel** hint always says "Wheel", even if the game's Next/Previous commands are bound to something else.

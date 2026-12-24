@@ -10,6 +10,9 @@ version: `CHANGELOG.md`.
 
 ## SPT 5.0 port (branch spt-5.0, this worktree) -- 2026-12-22
 
+**Version: 1.0.0 since 2026-12-23 (Joel: "a 1.0 release for 5.0.0"), released as v1.0.0; it was 2.0.0 while unreleased, which is what
+the confirmed build in 5PT (fb3a584c) still logs. Same code.**
+
 **2.0.0, from 4.1's 0.4.7 (main 8e8b17e + the uncommitted 0.4.6/0.4.7 files). Builds against H:\5PT** (Joel: all 5.0
 builds go there; H:\SPT5.X is gone). Built 0 errors against the old SPT5.X interop, SPT IL2CPP analyzer clean, jitcheck
 0 invalid.
@@ -60,7 +63,7 @@ What changed for IL2CPP (4.1 source untouched; 5.0 fixes stay here):
 - Raycast hits / GetWorldCorners buffers are IL2CPP arrays; `UIEventSystem.SetTemporaryStatus(EInputEnabler.Notes, on)` (never Console, see SOLVED below).
 - Plugin lookup: `IL2CPPChainloader.Instance.Plugins`; looter adapters read Cabinet/Jacket Looter 2.x sessions (same names).
 - Unity struct ctors / math rewritten to managed (`UMath.cs`, SPTStudy managedmath).
-- Install path `BepInEx\plugins\QuickSearch\QuickSearch.dll`, zip `QuickSearch-2.0.0-SPT5.0.zip`.
+- Install path `BepInEx\plugins\QuickSearch\QuickSearch.dll`, zip `QuickSearch-1.0.0-SPT5.0.zip`.
 
 Unverified on 1.3.5, check in the first log: `Resources.Load<ItemView>("Prefabs/UGUI/Layouts/grid_layout")` (unsearched
 look), the "Unsearched Panel" child name, the loot-screen view host, legacy `Input` mouse calls, KeyboardShortcut (old type, obsolete).
