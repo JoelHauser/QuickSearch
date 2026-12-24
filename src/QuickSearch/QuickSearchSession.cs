@@ -1183,6 +1183,15 @@ namespace QuickSearch
             _panel.SetTakeAllFill(charge, progress);
         }
 
+        /// <summary>A part dragged off a weapon and dropped off the card.</summary>
+        public void TakeDropped(Item item)
+        {
+            if (_transferring == null && !_takeAll)
+            {
+                TryTake(item);
+            }
+        }
+
         public void TakeSelected()
         {
             if (!IsInteractive)
@@ -1400,6 +1409,8 @@ namespace QuickSearch
                 return;
             }
             _hostsUp = false;
+            // First, as the loot screen does: a window whose item context is gone may fail to close.
+            Try(QuickSearchController.CloseItemWindows, "close the game's item windows");
             _panel?.SetLootTarget(null);
             foreach (VanillaGrid host in _hosts.Values)
             {
@@ -1412,7 +1423,7 @@ namespace QuickSearch
             }
             catch (Exception)
             {
-                // The game's 'close all' throws on a window it never made in raid; nothing is open.
+                // The game's 'close all' throws on a window it never made in raid; the open ones are closed above.
             }
             _panel?.SetInteractive(false);
         }
@@ -1974,7 +1985,7 @@ namespace QuickSearch
             return false;
         }
 
-        private void Notify(string text)
+        public void Notify(string text)
         {
             if (string.IsNullOrEmpty(text))
             {

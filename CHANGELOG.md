@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.23 (2026-12-24, for SPT 4.1.x)
+
+First full 4.1 release: everything below since 0.1.0.
+
+- Swapping a weapon part for a bigger one: the part coming off goes anywhere in the container it fits, turned if needed. With no room, a short message says so.
+
+## 0.4.22 (unreleased)
+
+- The game no longer freezes when a weapon part is dragged onto a slot that already has one (0.4.21 only).
+
+## 0.4.21 (unreleased)
+
+- Weapon parts: dropping a part on a slot that already has one swaps the two, and dropping a part off the card puts it in your own gear.
+- Any weapon action that hangs (not only part changes) is finished after 25 seconds and logged.
+- The game's inspect and container windows opened from the card are closed one by one with it, so one that fails to close can't leave the rest open.
+
 ## 0.4.20 (unreleased)
 
 - Big containers, such as airdrop crates, get a bigger card: their items were drawn at about half the usual size.

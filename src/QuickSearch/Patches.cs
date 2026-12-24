@@ -159,8 +159,35 @@ namespace QuickSearch
             return accepted ? ", accepted" : ", refused (" + (operation.Error != null ? operation.Error.ToString() : "no reason given") + ")";
         }
 
-        /// <summary>9. ItemView.ProcessItem (diagnostics): what a drag was dropped on.</summary>
-        private static void ItemDropPrefix(DragItemContext dragItemContext, PointerEventData eventData)
+        /// <summary>9. ItemView.ProcessItem: what a drag was dropped on (<see cref="PartDrops"/>).</summary>
+        private static bool ItemDropPrefix(DragItemContext dragItemContext, PointerEventData eventData)
+        {
+            ReportDrop(dragItemContext, eventData);
+            try
+            {
+                return !PartDrops.TryHandle(dragItemContext, eventData);
+            }
+            catch (Exception e)
+            {
+                Diagnostics.Error("Card drop failed; handing it to the game: " + e);
+                return true;
+            }
+        }
+
+        /// <summary>11. SlotView.HighlightItemViewPosition: the colour of a slot a dragged part can change places with.</summary>
+        private static void SlotColourPostfix(SlotView __instance, DragItemContext itemContext, bool preview)
+        {
+            try
+            {
+                PartDrops.Colour(__instance, itemContext, preview);
+            }
+            catch (Exception e)
+            {
+                Diagnostics.Debug("Colouring a slot failed: " + e.Message);
+            }
+        }
+
+        private static void ReportDrop(DragItemContext dragItemContext, PointerEventData eventData)
         {
             try
             {
@@ -192,6 +219,7 @@ namespace QuickSearch
             Optional(harmony, AccessTools.DeclaredMethod(typeof(ItemView), nameof(ItemView.OnClick)), nameof(ItemClickPrefix), null, "ItemView.OnClick");
             Optional(harmony, AccessTools.DeclaredMethod(typeof(DraggedItemView), nameof(DraggedItemView.OnDrag)), nameof(ItemDragPrefix), null, "DraggedItemView.OnDrag");
             Optional(harmony, AccessTools.DeclaredMethod(typeof(ItemView), nameof(ItemView.ProcessItem)), nameof(ItemDropPrefix), null, "ItemView.ProcessItem");
+            Optional(harmony, AccessTools.DeclaredMethod(typeof(SlotView), nameof(SlotView.HighlightItemViewPosition)), null, nameof(SlotColourPostfix), "SlotView.HighlightItemViewPosition");
             if (BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue(CompatibilityManager.UIFixesGuid, out BepInEx.PluginInfo uiFixes) && uiFixes.Instance != null)
             {
                 Type swap = uiFixes.Instance.GetType().Assembly.GetType("UIFixes.SwapPatches");

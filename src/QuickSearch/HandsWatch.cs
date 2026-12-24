@@ -22,6 +22,8 @@ namespace QuickSearch
         private const float TooLongEvent = 15f;
         /// <summary>A swing takes about a second.</summary>
         private const float TooLongSwing = 4f;
+        /// <summary>Longer than any reload, burst or look at a weapon.</summary>
+        private const float TooLongOperation = 25f;
         private const float ForceAfter = 2f;
         private const float Interval = 0.25f;
 
@@ -41,6 +43,8 @@ namespace QuickSearch
         private static int _blockStep;
         private static float _next;
         private static float _swingSince = -1f;
+        private static Player.FirearmController.FirearmOperation _operation;
+        private static float _operationSince;
 
         /// <param name="cardPlayer">The player while a card is open, else null.</param>
         public static void Tick(Player cardPlayer)
@@ -68,6 +72,7 @@ namespace QuickSearch
             {
                 Player.FirearmController weapon = _player.HandsController as Player.FirearmController;
                 bool changing = WatchChange(weapon, cardPlayer != null, now);
+                WatchOperation(changing ? null : weapon, now);
                 WatchSwing(now);
                 WatchBlock(changing, now);
             }
@@ -86,6 +91,40 @@ namespace QuickSearch
             _block = null;
             _blockStep = 0;
             _swingSince = -1f;
+            _operation = null;
+        }
+
+        /// <summary>
+        /// Any other thing the weapon is doing (a look, a check, a reload) that never ends: until it is idle again the game
+        /// refuses weapon changes, melee and the item moves that need the hands (FirearmController.CanExecute).
+        /// </summary>
+        private static void WatchOperation(Player.FirearmController weapon, float now)
+        {
+            Player.FirearmController.FirearmOperation operation = weapon != null ? weapon.CurrentOperation : null;
+            if (operation == null || IsIdle(operation) || operation is Player.FirearmController.FireOperationBase)
+            {
+                _operation = null;
+                return;
+            }
+            if (!ReferenceEquals(operation, _operation))
+            {
+                _operation = operation;
+                _operationSince = now;
+                return;
+            }
+            if (now - _operationSince > TooLongOperation)
+            {
+                _operationSince = now;
+                Diagnostics.Warning("The weapon has been in " + operation.GetType().Name + " for " + TooLongOperation + " s (" + DescribeHands() + "). Finishing it.");
+                weapon.FastForwardCurrentState();
+            }
+        }
+
+        private static bool IsIdle(Player.FirearmController.FirearmOperation operation)
+        {
+            return (operation is Player.FirearmController.Idling || operation is Player.FirearmController.LauncherIdling)
+                && !(operation is Player.FirearmController.UtilityOperation)
+                && !(operation is Player.FirearmController.LauncherUtilityOperation);
         }
 
         /// <summary>A melee swing whose end never comes: the next weapon change waits for it and locks everything.</summary>

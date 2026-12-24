@@ -8,10 +8,25 @@ https://github.com/JoelHauser/QuickSearch (renamed from "quicklootr" 2026-12-23;
 How it works and why: `docs/TECHNICAL.md`. Read it before changing a hook. What changed per
 version: `CHANGELOG.md`.
 
-## State (2026-12-23)
+## State (2026-12-24)
 
 **SPT 5.0 is out as 1.0.0** (GitHub v1.0.0, branch `spt-5.0`, worktree H:\SPTMods\_spt5\QuickLootr; its CLAUDE.md has where we left off). This branch
-is 4.1, level with it in features at 0.4.20. The README (the repo front page) still says "0.1.0, untested in game".
+is 4.1: **0.4.23 released on GitHub 2026-12-24 (v0.4.23)**, level with 5.0 in features. Release the 4.1 and 5.0 versions separately, each with its own number.
+
+**0.4.23 (2026-12-24): 46 tests, RELEASED, CONFIRMED in FIKA by Joel (34f13520); 4.1.X still has 0.4.22.** A swapped-out part too big for the dragged one's place goes anywhere it fits
+in the same grid (`PartDrops.TrySwapElsewhere`, `UI/FreeCells.cs`); no room = "No room here for X" instead of the game's raw error text.
+0.4.22 CONFIRMED in FIKA by Joel ("everything works good": moving items, parts, no freeze); it is in 4.1.X and FIKA.
+
+**0.4.22 (2026-12-24): fixes 0.4.21 freezing the game** when a part was dragged onto a filled slot (seen in 4.1.X). Built, 43 tests, unrun (00de2592);
+4.1.X held 0.4.21 when this was written: check the hash. Cause: `ItemController.ParentItem => RootItem`, so a container's top item is its own parent and a
+hand-written parent loop never ends. Always use `GetAllParentItems()` (stops at `OwnerItself`). The 5.0 `PartDrops.Swap`, v1.0.0 included, has the same
+loop, not fixed there; swapping was never confirmed in 5.0. OPEN: Joel also said items in the card couldn't be moved; may have been the freeze itself.
+
+**0.4.21 (2026-12-24): the last 5.0-only features.** Built, 43 tests, INSTALLED in `H:\SPT4.1.X` (7ff02ca6), unrun; FIKA still 0.4.17.
+- `PartDrops.cs`: a part on an occupied slot swaps, a part off the card goes to own gear. If the game (or UI Fixes) accepts the drop, it stays out.
+- `HandsWatch.WatchOperation`: any weapon action over 25 s is ended. `CloseItemWindows`: the game's item windows close one by one, before the views.
+- Not ported: `WindowInput`'s leftover release (SPT 5's window input only).
+Check in raid: swap a part, drop a part off the card, inspect a weapon and turn away, reload/check with the card used before.
 
 **0.4.20 (2026-12-23), as in 5.0's 1.0.0.** Built, 43 tests, NOT installed, unrun here; the same code is confirmed in game on 5.0.
 - "Spawn an airdrop now" (F12, Debugging; `AirdropTest.cs`): GameWorld.InitAirdrop at the drop point nearest the player.

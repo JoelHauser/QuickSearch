@@ -44,6 +44,11 @@ namespace QuickSearch
 
         public static bool IsActive => _session != null && _session.IsInteractive;
 
+        /// <summary>A part dropped off the card: taken into the player's own gear, as a take from the card is.</summary>
+        public static void TakeDropped(Item item) => _session?.TakeDropped(item);
+
+        public static void Notify(string text) => _session?.Notify(text);
+
         public static void Arm(GamePlayerOwner owner, LootableContainer container)
         {
             _armedOwner = owner;
@@ -145,6 +150,31 @@ namespace QuickSearch
 
         private static readonly Func<ItemUiContext, bool> SplitTest = SplitUp;
         private static readonly Func<ItemUiContext, bool> MenuTest = ui => ContextMenuUp(ui) || SplitUp(ui);
+        /// <summary>Closes the game's item windows one by one, newest first. One that fails doesn't keep the rest open.</summary>
+        public static void CloseItemWindows()
+        {
+            ItemUiContext ui = ItemUiContext.Instance;
+            List<ItemUiContext.WindowData> windows = ui != null ? Windows(ui) : null;
+            for (int i = windows != null ? windows.Count - 1 : -1; i >= 0; i--)
+            {
+                if (i >= windows.Count)
+                {
+                    continue;
+                }
+                try
+                {
+                    if (windows[i].Window != null)
+                    {
+                        windows[i].Window.Close();
+                    }
+                }
+                catch (Exception e)
+                {
+                    Diagnostics.Warning("One of the game's item windows did not close cleanly: " + e.Message);
+                }
+            }
+        }
+
         private static readonly Func<ItemUiContext, bool> WindowTest = ui => MenuTest(ui) || Windows(ui)?.Count > 0;
         private static readonly Func<ItemUiContext, bool> CloseTop = CloseTopWindow;
 
