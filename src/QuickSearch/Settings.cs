@@ -92,6 +92,7 @@ namespace QuickSearch
         public static ConfigEntry<bool> LogStates;
         public static ConfigEntry<bool> LogTransfers;
         public static ConfigEntry<bool> LogCompatibility;
+        public static ConfigEntry<bool> SpawnAirdrop;
 
         public static void Bind(ConfigFile config)
         {
@@ -200,6 +201,11 @@ namespace QuickSearch
                 "Log every item taken and why a take failed (needs diagnostic logging).", order--, null, advanced: true));
             LogCompatibility = config.Bind(Debugging, "Log compatibility details", true, Describe(
                 "Log detected mod versions and which integrations are active, once at startup.", order--, null, advanced: true));
+            SpawnAirdrop = config.Bind(Debugging, "Spawn an airdrop now", false, Describe(
+                "For testing, in a raid: tick it to call the game's own airdrop plane to the drop point nearest you. "
+                + "It unticks itself, and a message says where the crate will land.", order--, null, advanced: true));
+            // A click, not a setting: never carried over from the last run.
+            SpawnAirdrop.Value = false;
         }
 
         private static ConfigEntry<string> Status(ConfigFile config, string mod, int order)

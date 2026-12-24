@@ -26,7 +26,7 @@ namespace QuickSearch
         public const string PluginName = "Quick Search";
 
         /// <summary>Must match the csproj's Version.</summary>
-        public const string PluginVersion = "0.4.19";
+        public const string PluginVersion = "0.4.20";
 
         internal static ManualLogSource Log;
 
@@ -65,6 +65,7 @@ namespace QuickSearch
         {
             FrameCost.Begin();
             ActivationInput.Tick();
+            AirdropTest.Tick();
             QuickSearchController.Tick();
             FrameCost.End(QuickSearchController.IsActive);
         }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.20 (unreleased)
+
+- F12, Debugging (advanced): "Spawn an airdrop now", for testing. It calls the game's own airdrop to the drop point nearest you.
+
 ## 0.4.19 (unreleased)
 
 - Unsearched drawers are as big as their grid, so nothing on the card shrinks with a stack of cabinets, or changes size when a drawer is searched.
