@@ -3,7 +3,7 @@
 Hold interact on a loot container: a see-through loot card hangs beside the container, the
 game's own search fills it, and the player takes items from it; Tab for the full loot screen.
 Client only, one BepInEx plugin, GUID `com.mybutthasarash.quicksearch`, DLL `QuickSearch.dll`. Repo
-https://github.com/JoelHauser/quicklootr (the repo is "quicklootr", the mod "Quick Search").
+https://github.com/JoelHauser/QuickSearch (renamed from "quicklootr" 2026-12-23; the local folders keep the old name).
 
 How it works and why: `docs/TECHNICAL.md`. Read it before changing a hook. What changed per
 version: `CHANGELOG.md`.

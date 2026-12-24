@@ -13,7 +13,7 @@
     "Hold interact on a crate or drawer to loot it where you stand: a small card shows the loot beside it, without opening your inventory."
 -->
 
-![Quick Search: a supply crate searched and looted on the card beside it](https://raw.githubusercontent.com/JoelHauser/quicklootr/spt-5.0/docs/images/search-crate.webp)
+![Quick Search: a supply crate searched and looted on the card beside it](https://raw.githubusercontent.com/JoelHauser/QuickSearch/spt-5.0/docs/images/search-crate.webp)
 
 > **What this mod does:** it lets you search and loot containers without opening your inventory.
 >
@@ -37,11 +37,11 @@
 
 **Work on a gun right in the box.** Right-click to inspect it, then drag parts off and on.
 
-![A rifle in a weapon box, inspected and stripped for parts from the card](https://raw.githubusercontent.com/JoelHauser/quicklootr/spt-5.0/docs/images/weapon-box.webp)
+![A rifle in a weapon box, inspected and stripped for parts from the card](https://raw.githubusercontent.com/JoelHauser/QuickSearch/spt-5.0/docs/images/weapon-box.webp)
 
 **Dead Scavs count too**, the ones placed around the map as loot.
 
-![A dead Scav searched and emptied on the card](https://raw.githubusercontent.com/JoelHauser/quicklootr/spt-5.0/docs/images/dead-scav.webp)
+![A dead Scav searched and emptied on the card](https://raw.githubusercontent.com/JoelHauser/QuickSearch/spt-5.0/docs/images/dead-scav.webp)
 
 ## Details {.tabset}
 
