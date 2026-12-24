@@ -38,6 +38,17 @@ namespace QuickSearch.UI
             return off > -0.75f && off < 0.75f ? current : (float)System.Math.Round(pixels);
         }
 
+        /// <summary>
+        /// A big container's cell size on a card of its own. <paramref name="fit"/> is what the card's usual width gives; where
+        /// that is under <paramref name="good"/> the card grows instead, as far as its widest and the screen's height allow.
+        /// </summary>
+        public static float GrownCell(float fit, float good, float byWidth, float byHeight)
+        {
+            float limit = byWidth < byHeight ? byWidth : byHeight;
+            float grown = good < limit ? good : limit;
+            return grown > fit ? grown : fit;
+        }
+
         /// <summary>The game's size for this many grid cells in a row: 63 each, and the closing line.</summary>
         public static float GridSize(int cells)
         {

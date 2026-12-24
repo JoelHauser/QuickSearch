@@ -2,6 +2,7 @@
 
 ## 1.0.1 (unreleased)
 
+- Big containers, such as airdrop crates, get a bigger card: their items were drawn at about half the usual size.
 - F12, Debugging: "Spawn an airdrop now", for testing. It calls the game's own airdrop to the drop point nearest you.
 
 ## 1.0.0 (2026-12-23, for SPT 5.0)

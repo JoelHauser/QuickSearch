@@ -57,6 +57,17 @@ namespace QuickSearch.Tests
             Assert.Equal(size, FitMath.GridSize(cells));
         }
 
+        [Theory]
+        [InlineData(28f, 53f, 50f, 48f)]   // airdrop crate: grown to a good size
+        [InlineData(28f, 53f, 41f, 41f)]   // a low screen: as tall as fits
+        [InlineData(28f, 36f, 50f, 36f)]   // very wide: as wide as the card gets
+        [InlineData(56f, 100f, 90f, 56f)]  // a usual crate: as it was
+        [InlineData(28f, 53f, 20f, 28f)]   // never smaller than before
+        public void A_big_container_gets_a_bigger_card(float fit, float byWidth, float byHeight, float cell)
+        {
+            Assert.Equal(cell, FitMath.GrownCell(fit, 48f, byWidth, byHeight));
+        }
+
         [Fact]
         public void The_unsearched_label_fits_its_panel_and_never_grows()
         {

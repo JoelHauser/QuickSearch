@@ -52,6 +52,9 @@ namespace QuickSearch.UI
         /// <summary>Close to the loot screen's own cells at the default card size.</summary>
         private const float MaxCell = 52f;
         private const float MinCell = 14f;
+
+        /// <summary>One container's cells are at least this big where the screen has room: the card gets wider for it.</summary>
+        private const float GoodCell = 48f;
         private const float GridGap = 6f;
         /// <summary>The game's background for an unexamined item (Color32 0, 0, 0, 100).</summary>
         private static readonly Color UnexaminedTint = new Color { r = 0f, g = 0f, b = 0f, a = 100f / 255f };
@@ -623,6 +626,12 @@ namespace QuickSearch.UI
                 if (hosts == 1 && hostMax.y > 1f)
                 {
                     _hostScale = UMath.Min(_hostScale, UMath.Min(MaxHostHeight, room - 10f - GridGap) / hostMax.y);
+                    if (!_tileMode)
+                    {
+                        // Ten cells across (an airdrop crate) came out half the usual size.
+                        _hostScale = FitMath.GrownCell(GameCell * _hostScale, GoodCell, GameCell * (MaxWidth - 2f * Pad) / hostMax.x,
+                            GameCell * (room - 10f - GridGap) / hostMax.y) / GameCell;
+                    }
                 }
             }
             float maxCell = _tileMode ? TileMaxCell : MaxCell;
@@ -638,11 +647,14 @@ namespace QuickSearch.UI
                     PlanTiles(rows);
                 }
             }
-            _width = _tileMode ? UMath.Max(Width, _tilesWidth + 2f * Pad) : Width;
             if (!_tileMode && gridRows > 0)
             {
-                _cell = UMath.Min(_cell, UMath.Max(MinCell, (room - 10f - grids * GridGap) / gridRows));
+                float byHeight = (room - 10f - grids * GridGap) / gridRows;
+                _cell = UMath.Min(_cell, UMath.Max(MinCell, byHeight));
+                _cell = UMath.Floor(FitMath.GrownCell(_cell, GoodCell, (MaxWidth - 2f * Pad) / widest, byHeight));
             }
+            float contents = _tileMode ? _tilesWidth : UMath.Max(hostMax.x * _hostScale, widest * _cell);
+            _width = UMath.Max(Width, contents + 2f * Pad);
 
             bool transitions = Settings.Transitions.Value;
             HashSet<object> keep = _keep;
@@ -704,7 +716,7 @@ namespace QuickSearch.UI
                     }
                     else
                     {
-                        row.X = UMath.Round((Width - hw) * 0.5f);
+                        row.X = UMath.Round((_width - hw) * 0.5f);
                         row.TargetY = y + 2f;
                         y = row.TargetY + hh + GridGap;
                     }
@@ -723,7 +735,7 @@ namespace QuickSearch.UI
                     }
                     else
                     {
-                        gridLeft = UMath.Round((Width - model.GridWidth * _cell) * 0.5f);
+                        gridLeft = UMath.Round((_width - model.GridWidth * _cell) * 0.5f);
                         gridTop = y + 2f;
                         y = gridTop + model.GridHeight * _cell + GridGap;
                     }
