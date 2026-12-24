@@ -10,27 +10,35 @@ version: `CHANGELOG.md`.
 
 ## SPT 5.0 port (branch spt-5.0, this worktree) -- 2026-12-22
 
-**Version: 1.0.0 since 2026-12-23 (Joel: "a 1.0 release for 5.0.0"), released as v1.0.0; it was 2.0.0 while unreleased, which is what
-the confirmed build in 5PT (fb3a584c) still logs. Same code.**
+### Leaving off here (2026-12-23)
+
+- **1.0.0 is RELEASED for SPT 5.0** (GitHub v1.0.0, commit 443aca1; Joel chose 1.0). Everything is pushed. It was 2.0.0 while unreleased,
+  and 5PT still holds that build (fb3a584c, logs 2.0.0): same code, confirmed in game by Joel, nothing in the log.
+- GitHub marks it Latest only because it is the repo's one full release. If 4.1 gets one, mark that Latest (as in Joel's other repos).
+- **Forge page:** `MOD-PAGE.md`, laid out like ACCESS GRANTED and CLASSIFIED; clips in `docs/images`, served from this branch. Not known to be
+  posted yet. Joel may send: a 3-cabinet clip (the old one shows the 3 + 1 drawer layout, so it is left out), a full-size screenshot for a
+  square thumbnail, a turning-away clip, a sharper crate clip (these are 426x240). Same file name = the page updates by itself.
+- **4.1** is level in features: 0.4.19 on `main`, not run in game, not released. FIKA holds 0.4.17.
+- No frame timings since the performance work: Diagnostic logging was off in every run. "Before" numbers are below.
+- `main`'s README, the repo's front page, still says "0.1.0, untested in game". Offered to Joel, not answered.
 
 **2.0.0, from 4.1's 0.4.7 (main 8e8b17e + the uncommitted 0.4.6/0.4.7 files). Builds against H:\5PT** (Joel: all 5.0
 builds go there; H:\SPT5.X is gone). Built 0 errors against the old SPT5.X interop, SPT IL2CPP analyzer clean, jitcheck
 0 invalid.
 
-**As 4.1's 0.4.19 (2026-12-23, Joel's raid feedback).** Built, 38 tests, installed in H:\5PT (fb3a584c), CONFIRMED in game by Joel 2026-12-23 (3 cabinets, wheel, turning away, Tab), unpushed.
+**As 4.1's 0.4.19 (2026-12-23, Joel's raid feedback).** Built, 38 tests, installed in H:\5PT (fb3a584c), CONFIRMED in game by Joel 2026-12-23 (3 cabinets, wheel, turning away, Tab).
 - Tiny loot with 3 cabinets: the game's "Unsearched Panel" is always 400x125, so 12 of them hit `MaxWidth` and all was shrunk.
   `VanillaGrid.SizeUnsearched` makes it its grid's size (63n+1), label scaled to fit. Tiles are at least 3 cells wide (heading).
 - Cursor to wheel: `WheelTurn` (unit tested) says who has the selection while the cursor is up. `SelectUnderCursor` looks up the item
   under the mouse only on a notch, a take or when the cursor goes, never per frame. A missing outline target is retried every 0.1 s.
 - Cursor stayed on when turned away: `ConfigureUi` passed `ECursorResult.ShowCursor`, and ItemUiContext is always in the input tree, so
   the game showed the cursor as long as the card was open. Now `Ignore`. `GoAway` closes item windows (each also shows the cursor).
-Check in raid: 3 cabinets; mouse then wheel then mouse; turn away and back with the cursor up; the cursor with Tab and with a menu open.
 
-**As 4.1's 0.4.18 (2026-12-23, Joel's request): one row per cabinet.** Built, 30 tests, installed in H:\5PT (655360d1), unrun, unpushed. `ContainerSection.Line` =
+**As 4.1's 0.4.18 (2026-12-23, Joel's request): one row per cabinet.** Built, 30 tests, confirmed in game by Joel. `ContainerSection.Line` =
 cabinet index (jackets -1: they still wrap); `UI/TileMath.cs` places the tiles (unit tested), rows share a left edge; the card widens
 (`_width`, up to `MaxWidth` 560, then tiles shrink). More than one cabinet: a `Caption` row "CABINET n" over each, drawers just "DRAWER n".
 
-**2026-12-23, performance audit: level with 4.1's 0.4.17. Built, tests + jitcheck clean, installed in H:\5PT 2026-12-23 (1493790f), unrun, unpushed.**
+**2026-12-23, performance audit: level with 4.1's 0.4.17. Built, tests + jitcheck clean, run in game without problems; not timed.**
 - `VanillaGrid.GridsChanged` searched the whole hosted view (every item view in it) every frame, per container. It now reads the
   known grids' sizes and searches only every 0.25 s, or while it has no grid / one went away.
 - A redraw (each item found) switched each host row's `RectMask2D` off and on (re-clips every graphic in the view), forced a layout of
@@ -47,7 +55,7 @@ cabinet index (jackets -1: they still wrap); `UI/TileMath.cs` places the tiles (
 
 **Before that, 2026-12-22: level with 4.1's 0.4.16** (only the UI Fixes hook is 4.1 only; `PartDrops`, `WindowInput` are 5.0 only). Everything Joel
 tried works in raid (inspect, parts off and on, magazine loading, weapon changes). Installed in H:\5PT: 05a6f35 (f22d1667), which only removes logging from the
-build he ran. Pushed. Not released.
+build he ran. Pushed.
 
 2026-12-22: first run: no clicks on items, card too far from the container. Both fixed as in 4.1's 0.4.8 (host row's
 CanvasGroup takes clicks; `BesideEdge` / `AnchorMath`), jitcheck 456/0 invalid; run in raid since.
