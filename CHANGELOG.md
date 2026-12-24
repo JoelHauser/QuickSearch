@@ -1,7 +1,10 @@
 # Changelog
 
-## 2.0.0 (unreleased; same features as 0.4.18)
+## 2.0.0 (unreleased; same features as 0.4.19)
 
+- Unsearched drawers are as big as their grid, so nothing on the card shrinks with a stack of cabinets, or changes size when a drawer is searched.
+- Mouse and scroll wheel work together: with the cursor up, the wheel carries on from the item under it with its outline showing, and moving the mouse hands back to the cursor. Taking with interact takes what the cursor is on.
+- The cursor goes away when you turn from the container and comes back when you turn to it. Menus and item windows opened from the card close when you turn away.
 - Filing cabinets: all of a cabinet's drawers are shown in one row (they wrapped 3 + 1), and with several cabinets each has its own row with its name over it. The card gets wider to fit.
 - Smoother: opening the card no longer builds everything in one frame, and an open card does less work each frame and each time an item is found.
 - The card's cursor no longer slows down unrelated parts of the game, bots among them.

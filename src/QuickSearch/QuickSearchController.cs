@@ -149,6 +149,14 @@ namespace QuickSearch
         /// <summary>Closes the topmost open one of the game's menus and item windows. True if one was open.</summary>
         private static bool CloseGameWindow() => Ui(CloseTop);
 
+        /// <summary>Closes all of the game's menus and item windows. Each one open keeps the cursor on screen.</summary>
+        public static void CloseGameWindows()
+        {
+            for (int i = 0; i < 16 && CloseGameWindow(); i++)
+            {
+            }
+        }
+
         private static bool CloseTopWindow(ItemUiContext ui)
         {
             if (ContextMenuUp(ui))

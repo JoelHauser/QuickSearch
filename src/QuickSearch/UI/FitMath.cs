@@ -38,6 +38,19 @@ namespace QuickSearch.UI
             return off > -0.75f && off < 0.75f ? current : (float)System.Math.Round(pixels);
         }
 
+        /// <summary>The game's size for this many grid cells in a row: 63 each, and the closing line.</summary>
+        public static float GridSize(int cells)
+        {
+            return cells > 0 ? cells * 63f + 1f : 0f;
+        }
+
+        /// <summary>How much smaller a label is drawn to fit a panel's width (never bigger).</summary>
+        public static float LabelScale(float panel, float label)
+        {
+            float room = panel - 12f;
+            return label < 1f || label <= room ? 1f : room > 0f ? room / label : 0.1f;
+        }
+
         /// <summary>
         /// The visible part of the contents. A list is cut to the "Visible rows" setting and scrolls; a container's
         /// grid is shown whole, since the cursor needs every cell.
