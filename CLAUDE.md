@@ -14,7 +14,7 @@ version: `CHANGELOG.md`.
 builds go there; H:\SPT5.X is gone). Built 0 errors against the old SPT5.X interop, SPT IL2CPP analyzer clean, jitcheck
 0 invalid.
 
-**As 4.1's 0.4.18 (2026-12-23, Joel's request): one row per cabinet.** Built, 30 tests, NOT installed, unrun, unpushed. `ContainerSection.Line` =
+**As 4.1's 0.4.18 (2026-12-23, Joel's request): one row per cabinet.** Built, 30 tests, installed in H:\5PT (655360d1), unrun, unpushed. `ContainerSection.Line` =
 cabinet index (jackets -1: they still wrap); `UI/TileMath.cs` places the tiles (unit tested), rows share a left edge; the card widens
 (`_width`, up to `MaxWidth` 560, then tiles shrink). More than one cabinet: a `Caption` row "CABINET n" over each, drawers just "DRAWER n".
 
